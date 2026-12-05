@@ -1,0 +1,40 @@
+parameter,description,variant,sites,area_m2,sites_change_pct,dev_points_pass,val_supported,val_false_positive,val_missed,val_correctly_unchanged,val_uncertain
+baseline,,,5758,86952800,0.0,True,6,0,4,10,6
+clear_ndvi,Clearing: NDVI 2025 max,-20%,5142,76275200,-10.7,True,6,0,4,10,6
+clear_ndvi,Clearing: NDVI 2025 max,+20%,5966,92955600,3.6,True,6,0,4,10,6
+clear_loss,Clearing: NDVI loss min,-20%,5972,92567300,3.7,True,6,0,4,10,6
+clear_loss,Clearing: NDVI loss min,+20%,5441,81371400,-5.5,True,6,0,4,10,6
+clear_dbright,Clearing: brightening min,-20%,5811,87763600,0.9,True,6,0,4,10,6
+clear_dbright,Clearing: brightening min,+20%,5671,85831800,-1.5,True,6,0,4,10,6
+clear_swir,Clearing: |dNDBI| min,-20%,5822,88345200,1.1,True,7,0,3,10,6
+clear_swir,Clearing: |dNDBI| min,+20%,5625,85269800,-2.3,True,6,0,4,10,6
+hard_ndvi,Hard surface: NDVI 2025 max,-20%,5617,84573000,-2.4,True,6,0,4,10,6
+hard_ndvi,Hard surface: NDVI 2025 max,+20%,5774,88702400,0.3,True,6,0,4,10,6
+hard_bright,Hard surface: brightness 2025 min,-20%,5871,87735500,2.0,True,6,0,4,10,6
+hard_bright,Hard surface: brightness 2025 min,+20%,5505,84234900,-4.4,True,6,0,4,10,6
+hard_dbright,Hard surface: brightening min,-20%,5801,87411900,0.7,True,6,0,4,10,6
+hard_dbright,Hard surface: brightening min,+20%,5710,86438500,-0.8,True,6,0,4,10,6
+hard_swir,Hard surface: |dNDBI| min,-20%,6193,93482800,7.6,True,6,0,4,10,6
+hard_swir,Hard surface: |dNDBI| min,+20%,5406,82383800,-6.1,True,6,0,4,10,6
+weak_ndvi,Weak: NDVI 2025 max,-20%,5764,86703500,0.1,True,6,0,4,10,6
+weak_ndvi,Weak: NDVI 2025 max,+20%,5753,87026700,-0.1,True,6,0,4,10,6
+weak_dbright,Weak: brightening min,-20%,5759,86964000,0.0,True,6,0,4,10,6
+weak_dbright,Weak: brightening min,+20%,5759,86935600,0.0,True,6,0,4,10,6
+weak_loss,Weak: NDVI loss min,-20%,5755,87014200,-0.1,True,6,0,4,10,6
+weak_loss,Weak: NDVI loss min,+20%,5760,86829500,0.0,True,6,0,4,10,6
+weak_swir1,Weak: |dNDBI| min (loss branch),-20%,5755,86986000,-0.1,True,6,0,4,10,6
+weak_swir1,Weak: |dNDBI| min (loss branch),+20%,5757,86891100,-0.0,True,6,0,4,10,6
+weak_ndvi2,Weak: NDVI 2025 max (bright branch),-20%,5758,86890600,0.0,True,6,0,4,10,6
+weak_ndvi2,Weak: NDVI 2025 max (bright branch),+20%,5757,86982700,-0.0,True,6,0,4,10,6
+weak_bright2,Weak: brightness min (bright branch),-20%,5758,86954500,0.0,True,6,0,4,10,6
+weak_bright2,Weak: brightness min (bright branch),+20%,5760,86926000,0.0,True,6,0,4,10,6
+weak_swir2,Weak: |dNDBI| min (bright branch),-20%,5761,86998600,0.1,True,6,0,4,10,6
+weak_swir2,Weak: |dNDBI| min (bright branch),+20%,5760,86847800,0.0,True,6,0,4,10,6
+support_strong,Support: strong pixels for a strong pixel,-1,6182,89353200,7.4,True,6,0,4,10,6
+support_strong,Support: strong pixels for a strong pixel,+1,5033,82665000,-12.6,True,6,0,4,10,6
+support_weak,Support: strong pixels for a weak pixel,-1,5720,88640700,-0.7,True,6,0,4,10,6
+support_weak,Support: strong pixels for a weak pixel,+1,5768,86221900,0.2,True,6,0,4,10,6
+mmu_m2,Minimum mapping unit (m2),500,8853,89029400,53.8,True,6,0,4,10,6
+mmu_m2,Minimum mapping unit (m2),2000,3496,83876900,-39.3,True,6,0,4,10,6
+all_thresholds,All 15 thresholds together,x0.9,6014,88164000,4.4,True,7,0,3,10,6
+all_thresholds,All 15 thresholds together,x1.1,5407,83137100,-6.1,True,6,0,4,10,6

@@ -156,7 +156,7 @@ No threshold, MMU or weight was set using the 26 validation points.
 | Parameter | Value | How it was chosen |
 |---|---|---|
 | SCL classes | 4, 5, 7 on both dates | Standard clear-land classes |
-| Gate thresholds (section 2) | as listed | Set by hand on the **8 development points**, so that DEV-01 to 04 (construction) are flagged and DEV-05 to 07 (unchanged) are not. With about 15 thresholds on 8 points this is a fit, not an accuracy estimate (see limitations). |
+| Gate thresholds (section 2) | as listed | Set by hand on the **8 development points**, so that DEV-01 to 04 (construction) are flagged and DEV-05 to 07 (unchanged) are not. With about 15 thresholds on 8 points this is a fit, not an accuracy estimate; the sensitivity analysis below shows that the result does not hinge on the exact values. |
 | Support rule | ≥ 4 / ≥ 6 strong pixels in 3×3 | Same development check; removes isolated pixels |
 | MMU | 1,000 m² | Brief default and pack validation split |
 | Site water filter | mean NDVI 2025 < 0 | Physical (water has negative NDVI). A pixel-level variant broke DEV-04 and was rejected. |
@@ -166,6 +166,17 @@ No threshold, MMU or weight was set using the 26 validation points.
 | Radar confirmation | site median VV ≥ +2 dB, ≥ 20 px | Physical (double bounce). +2 dB is at the 95th percentile of a 5×5 background median (+2.1 dB), and only 1.0% of crop-cycle sites reach it. Our layer does not reproduce the dev points' reference values one by one (DEV-01 and DEV-02 are small buildings, the hardest case for 10 m radar), so the dev points could not set this threshold; the background statistics did. |
 | Score weights, road distances, size scale | as in section 6 | Design choices for a usable queue: structure evidence first, then size, then context. Checked visually on the top 20 (see validation). They do not affect the 26-point counts, which depend only on detection. |
 | change_type, confidence rules | as in section 6 | Physical definitions (strip width at 10 m, soil-like versus non-soil surface) |
+
+### Sensitivity analysis
+`scripts/sensitivity.py` re-implements the detection stage exactly (it reproduces the committed 5,758 sites, 86,952,800 m² and the 6/0/4/10/6 counts). It varies each threshold by ±20%, the two support counts by ±1, and the MMU to 500 and 2,000 m². Full results are in [`docs/sensitivity.csv`](docs/sensitivity.csv); the run takes about 10 seconds.
+
+| Finding | Evidence |
+|---|---|
+| The development check passes in **all 38 variants** | DEV-01 to 04 stay flagged and DEV-05 to 07 stay unflagged |
+| The 26-point counts are unchanged in **36 of 38 variants** | The two exceptions (clearing \|ΔNDBI\| −20%, and all thresholds ×0.9) would flag one more construction point. We did **not** adopt them, because choosing a threshold from validation results would break the no-tuning rule. |
+| Site count is stable | Most variants stay within ±5%. The largest changes are support for strong pixels +1 (−12.6%), clearing NDVI limit −20% (−10.7%), and hard-surface \|ΔNDBI\| (−6.1% / +7.6%). |
+| The weak gate is nearly redundant | Its 7 thresholds change the site count by at most 0.1% |
+| MMU changes the site count, not the area | 500 m²: 8,853 sites, 8,903 ha; 1,000 m²: 5,758 sites, 8,695 ha; 2,000 m²: 3,496 sites, 8,388 ha. The brief's default (1,000 m²) is kept. |
 
 ## Validation: 26-point sample check
 
@@ -204,7 +215,7 @@ Matching follows the brief: a point counts as flagged if it is inside a candidat
 
 ## Changelog
 - **v1 (baseline):** 3 gates and support rule; priority = mean spectral change plus an area term capped at 8 ha. Result: 5,798 sites; 19 of the top 20 were harvested fields and #1 was a pond; 2 generic reason strings; outputs not committed; data pack committed.
-- **v2 (this version):**
+- **v2:**
   - data pack removed from git, outputs committed
   - site-level water filter
   - new transparent score with OSM road context
@@ -214,8 +225,8 @@ Matching follows the brief: a point counts as flagged if it is inside a candidat
   - full-resolution and SWIR previews, outlined thumbnails
   - valid geometries and strictly interior points (14 sites previously had their point on the polygon edge)
 
-  Detection counts are unchanged except for removed water sites.
-- **v2.1:** Sentinel-1 per-track VV/VH change (Copernicus Data Space, openEO) as ranking and confidence evidence; `sensors_used = S2+S1`; radar values in reasons, evidence notes and the app. Detection and the 26-point counts are unchanged. The first Sentinel-1 attempt, mixing tracks in one composite, was replaced by the per-track change. The pre-radar version is tagged `v2-before-s1`. A "structure" detection gate, designed after reviewing the validation misses, was tested and **rejected** because it added about 1,800 noisy sites and 2 false positives. It survives only as a ranking attribute and changes no validation count.
+  Detection counts are unchanged except for removed water sites. A "structure" detection gate, designed after reviewing the validation misses, was tested and **rejected** because it added about 1,800 noisy sites and 2 false positives. It survives only as a ranking attribute and changes no validation count.
+- **v2.1 (this version):** threshold sensitivity analysis (`scripts/sensitivity.py`, `docs/sensitivity.csv`). Sentinel-1 per-track VV/VH change (Copernicus Data Space, openEO) as ranking and confidence evidence; `sensors_used = S2+S1`; radar values in reasons, evidence notes and the app. Detection and the 26-point counts are unchanged. The first Sentinel-1 attempt, mixing tracks in one composite, was replaced by the per-track change. The pre-radar version is tagged `v2-before-s1`.
 
 ## AI disclosure
 - Claude (Anthropic, via claude.ai) was used to review the solution against the brief, to inspect imagery and outputs, to design and write the v2 code changes (ranking, seasonal layers, explanations, previews, geometry fixes), and to draft this README.
@@ -232,7 +243,8 @@ Matching follows the brief: a point counts as flagged if it is inside a candidat
 src/server/   analysis.ts (detection, scoring), explain.ts (reasons, labels), seasonal.ts, export.ts, preview.ts, geometry.ts
 src/web/      React UI (map, queue, validation, export)
 src/electron/ desktop shell
-scripts/      fetch_seasonal_ndvi.py (seasonal layers), fetch_s1_backscatter.py (radar layer), requirements.txt
+scripts/      fetch_seasonal_ndvi.py (seasonal layers), fetch_s1_backscatter.py (radar layer), sensitivity.py, requirements.txt
+docs/         sensitivity.csv
 layers/       seasonal NDVI and Sentinel-1 change layers (derived, committed)
 outputs/      submission files
 ```
