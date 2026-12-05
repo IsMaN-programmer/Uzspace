@@ -8,6 +8,7 @@ import { readRaster, readReferences, sources } from "./dataset.js";
 import { decodeGeometry, openReadOnly } from "./geopackage.js";
 import { followupFile, readRadar, readSeasonal, seasonalNoData, type Radar, type Seasonal } from "./seasonal.js";
 import { explain } from "./explain.js";
+import { findHotspots, HOTSPOT_SITE_M2 } from "./hotspots.js";
 
 // Re-greening test (optional layer layers/s2_maxndvi_2025_aprjul.tif, max NDVI over clear S2 scenes
 // 2025-04-01..07-31, i.e. the same season but before the 2025-08-16 comparison scene).
@@ -353,6 +354,10 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
         perimeterM, widthM: areaM2 / lengthM, lengthM,
         radarUsed, s1VvChange, s1VhChange, radarConfirmed, radarTerm, seasonalPenaltyApplied: penalty },
       changeType: "other", confidence: "medium", sensorsUsed: radarUsed ? "S2+S1" : "S2",
+      hotspots: areaM2 >= HOTSPOT_SITE_M2
+        ? findHotspots(cells, grid.width, structureFired, seasonalUsed ? seasonal : null, followupUsed ? followup : null,
+            radarUsed ? radar : null, (column, row) => world(grid, column, row), lonLat)
+        : [],
     } });
   }
   const sites = patches.sort((a, b) => b.score - a.score || b.site.areaM2 - a.site.areaM2)

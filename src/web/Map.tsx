@@ -188,7 +188,10 @@ export function MapSurface({ dataset, ready, run, selected, focus, layers, onSel
   // Sharp Sentinel-2 pixels once each covers 2+ screen pixels; smooth when zoomed out (avoids aliasing).
   const position = { width: grid.width, height: grid.height, transform: "translate(" + px + "px," + py + "px) scale(" + scale + ")",
     imageRendering: scale >= 2 ? "pixelated" as const : "auto" as const };
-  const tag = selected && !focus?.reference ? toScreen(selected.projectedPoint) : null;
+  // With hotspots, the site tag moves to the top edge of the site so it never covers a numbered marker.
+  const hotspots = selected && !focus?.reference ? selected.hotspots ?? [] : [];
+  const tag = selected && !focus?.reference
+    ? toScreen(hotspots.length ? [selected.projectedPoint[0], selected.bounds[3]] : selected.projectedPoint) : null;
   const scaleWidth = [50, 100, 200, 500, 1000, 2000, 5000, 10000].filter(m => m * scale / grid.pixel <= 112).at(-1) ?? 20;
   const scaleText = scaleWidth >= 1000 ? number(scaleWidth / 1000) + " km" : scaleWidth + " m";
   const keySplit = (event: KeyboardEvent) => {
@@ -240,6 +243,12 @@ export function MapSurface({ dataset, ready, run, selected, focus, layers, onSel
       </div>}
       {tag && tag[0] > 0 && tag[0] < size.width - 15 && tag[1] > 40 && tag[1] < size.height - 20 &&
         <span className="map-pin" style={{ left: tag[0], top: tag[1] }}>{selected?.id}</span>}
+      {hotspots.map(h => {
+        const [x, y] = toScreen(h.projected);
+        return x > 0 && y > 0 && x < size.width && y < size.height &&
+          <span key={h.rank} className="map-hotspot" style={{ left: x, top: y }}
+            title={"Hotspot " + h.rank + ": " + (h.areaM2 / 10000).toFixed(2) + " ha" + (h.signals ? " - " + h.signals : "")}>{h.rank}</span>;
+      })}
       <div className="segments palette" data-controls role="group" aria-label="Image colours">
         <button aria-pressed={palette === "true"} className={palette === "true" ? "on" : ""} onClick={() => setPalette("true")}
           title="Natural colour (B04, B03, B02)">True colour</button>

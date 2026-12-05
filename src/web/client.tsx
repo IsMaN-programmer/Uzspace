@@ -124,6 +124,7 @@ const files = [
   ["validation_results.csv", "One row per reference point"],
   ["review_queue.geojson", "All candidate sites in WGS 84"],
   ["review_queue.csv", "Same queue as a CSV table (template column order)"],
+  ["review_hotspots.csv", "Where to start inside large sites (10 ha or more)"],
   ["candidate_sites.gpkg", "Candidate polygons in EPSG:32642"],
 ];
 

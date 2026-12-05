@@ -28,6 +28,8 @@ export async function exportRun(directory: string, dataset: DatasetInfo, run: Ru
         (run.radarFile ? "; Sentinel-1 VV change used as ranking evidence" : "")],
       ["candidate_change_total_area_m2", run.areaM2, "m2", "Computed in EPSG:32642"],
       ["candidate_change_total_area_ha", (run.areaM2 / 10000).toFixed(4), "ha", "Total area divided by 10000"],
+      ["review_hotspots_count", run.sites.reduce((n, site) => n + (site.hotspots?.length ?? 0), 0), "count",
+        "Where to start inside sites of 10 ha or more (up to 5 per site; review_hotspots.csv); guidance only, polygons unchanged"],
       ["diag_supported_detections", count("Supported detection"), "count", "Reference construction_change / flagged"],
       ["diag_false_positives", count("False positive"), "count", "Reference unchanged / flagged"],
       ["diag_missed_changes", count("Missed change"), "count", "Reference construction_change / not flagged"],
@@ -50,6 +52,7 @@ export async function exportRun(directory: string, dataset: DatasetInfo, run: Ru
         crop_cycle_share_2025_2026: m.followupUsed ? +m.cropCycleShare.toFixed(3) : "",
         s1_vv_change_db: m.radarUsed && m.s1VvChange !== null ? +m.s1VvChange.toFixed(2) : "",
         radar_confirmed: m.radarUsed ? (m.radarConfirmed ? "yes" : "no") : "",
+        hotspot_count: site.hotspots?.length ?? 0,
         ndvi_2023: +m.ndvi2023.toFixed(3), ndvi_2025: +m.ndvi2025.toFixed(3), visible_change: +m.dVis.toFixed(4),
         bsi_2025: +m.bsi2025.toFixed(3), road_distance_m: Math.round(m.roadDistanceM), road_class: m.roadClass ?? "",
       };
@@ -60,6 +63,13 @@ export async function exportRun(directory: string, dataset: DatasetInfo, run: Ru
       ...run.sites.map(site => [site.id, site.location[1].toFixed(6), site.location[0].toFixed(6), site.areaM2,
         dataset.beforeDate, dataset.afterDate, site.rank, site.priorityReason, site.status, site.evidence,
         ...Object.values(extra(site))]),
+    ]);
+    // Review hotspots inside large sites (guidance only; the site polygons are unchanged).
+    const hotspotsCsv = csv([
+      ["site_id", "site_rank", "hotspot", "lat", "lon", "area_m2", "bright_non_soil_share", "not_crop_cycle_share", "s1_vv_change_db", "signals"],
+      ...run.sites.flatMap(site => (site.hotspots ?? []).map(h => [site.id, site.rank, h.rank, h.location[1].toFixed(6), h.location[0].toFixed(6),
+        h.areaM2, h.structureShare.toFixed(3), h.persistentShare === null ? "" : h.persistentShare.toFixed(3),
+        h.radarVv === null ? "" : h.radarVv.toFixed(2), h.signals])),
     ]);
     const queue = {
       type: "FeatureCollection",
@@ -79,6 +89,7 @@ export async function exportRun(directory: string, dataset: DatasetInfo, run: Ru
       writeFile(join(stage, "validation_results.csv"), validation, "utf8"),
       writeFile(join(stage, "review_queue.geojson"), JSON.stringify(queue) + "\n", "utf8"),
       writeFile(join(stage, "review_queue.csv"), queueCsv, "utf8"),
+      writeFile(join(stage, "review_hotspots.csv"), hotspotsCsv, "utf8"),
     ]);
     writeCandidates(join(stage, "candidate_sites.gpkg"), join(dataset.path, sources.boundary), run.sites);
     if (await stat(output).then(() => true).catch(error => {

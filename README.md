@@ -13,6 +13,7 @@ LandWatch compares two same-season Sentinel-2 L2A scenes of the New Tashkent pil
 | Sites the seasonal test marks as an ongoing crop cycle (green in spring 2025 *and* spring 2026), ranked low | 4,261 sites, 7,122 ha (82% of the area) |
 | Sites with a Sentinel-1 structure signal (site median VV rise ≥ +2 dB) | 134 |
 | `confidence = high` | 266 sites, 279.9 ha |
+| Review hotspots inside sites of 10 ha or more | 228 hotspots in 82 of the 162 large sites; the other 80 have no part where two construction signals agree |
 | Change types | paved_surface 2,119 · earthworks 1,791 · building_footprint 1,716 · road 60 · other 72 |
 | 26-point sample check | Supported 6 · False positive 0 · Missed 4 · Correctly unchanged 10 · Uncertain 6 |
 | Team visual audit of the top 20 (not official labels) | 17 consistent with construction, 3 uncertain, 0 likely not construction |
@@ -25,13 +26,14 @@ All files are in `outputs/` and share the same `site_id`s.
 
 | File | Contents |
 |---|---|
-| `summary_metrics.csv` | Template rows: site count, total area in m² and ha, the 5 diagnostic counts |
-| `review_queue.csv` | All 5,758 sites. Template columns in order (`site_id, lat, lon, area_m2, period_1, period_2, priority_rank, priority_reason, status, evidence_note`), then `change_type, confidence, sensors_used, priority_score` and the metrics behind the score, including `s1_vv_change_db` and `radar_confirmed` |
+| `summary_metrics.csv` | Template rows: site count, total area in m² and ha, the 5 diagnostic counts; plus `review_hotspots_count` |
+| `review_queue.csv` | All 5,758 sites. Template columns in order (`site_id, lat, lon, area_m2, period_1, period_2, priority_rank, priority_reason, status, evidence_note`), then `change_type, confidence, sensors_used, priority_score` and the metrics behind the score, including `s1_vv_change_db`, `radar_confirmed` and `hotspot_count` |
+| `review_hotspots.csv` | Where to start inside large sites: up to 5 hotspots per site of 10 ha or more, with `site_id, site_rank, hotspot, lat, lon, area_m2, bright_non_soil_share, not_crop_cycle_share, s1_vv_change_db, signals`. Guidance only; the site polygons are unchanged |
 | `review_queue.geojson` | Same queue with polygons, WGS 84 |
 | `candidate_sites.gpkg` | All site polygons, EPSG:32642, with `site_id, area_m2, priority_rank, status, priority_reason, evidence_note, change_type, confidence, sensors_used, priority_score` |
 | `validation_results.csv` | One row per validation point: `point_id, suggested_label, model_output, category`, then `site_id, site_rank, distance_to_nearest_site_m, stratum` |
 
-`lat`/`lon` is a representative point strictly inside each polygon (at least 1 m from any edge). All polygons are valid OGC geometries.
+`lat`/`lon` is a representative point strictly inside each polygon (at least 1 m from any edge); hotspot points are pixel centres inside their site (at least 5 m from any edge). All polygons are valid OGC geometries.
 
 ## Reproduce the outputs
 
@@ -137,6 +139,7 @@ Without the radar layer the weights are 0.30 / 0.25 / 0.15 / 0.15 / 0.15 and no 
 
 - **`priority_reason`** is generated for every site from its own numbers: its rank, area and change type, the strongest score contributions in order, its context (expansion into land vegetated in 2023, distance to a named road class, cleared during 2025 and still bare in 2026), and why it was ranked lower. All 5,758 reasons are distinct.
 - **`evidence_note`** gives dates and sensors, mean NDVI 2023 → 2025, ΔNDBI, Δvisible, BSI, seasonal max NDVI and the Sentinel-1 VV/VH change, what was observed (including whether radar supports new structures), and up to two specific caveats.
+  Sites of 10 ha or more also get "Inspect first: …" (the number of hotspots and the location and evidence of #1) or "No review hotspot: …" (see section 7).
 - **`change_type`**:
   - `road`: principal-axis length ≥ 200 m, mean width ≤ 30 m, elongation ≥ 8
   - `building_footprint`: structure share ≥ 0.30 and Δvisible ≥ 0.05
@@ -148,6 +151,20 @@ Without the radar layer the weights are 0.30 / 0.25 / 0.15 / 0.15 / 0.15 and no 
   - `high`: did not return to a crop cycle (cropCycleShare < 0.2), Δvisible ≥ 0.03, and structure share ≥ 0.3, area ≥ 5 ha or radar confirmation; or radar confirmation with Δvisible ≥ 0.03 and structure share ≥ 0.15
   - otherwise `medium`
 - **`sensors_used`** is `S2+S1` when the radar layer covers the site (all sites in the committed outputs), otherwise `S2`.
+
+### 7. Review hotspots inside large sites
+The brief's 8-connected rule makes a large connected change zone one site: the New Tashkent core (CHG-274) is a single 716 ha polygon, and the 162 sites of 10 ha or more hold 52% of the candidate area. Each of them also gets up to 5 **review hotspots**, so an officer knows where to start. One polygon per `site_id` is kept; hotspots never change detection, polygons, areas or ranks.
+
+- **Hotspot pixel:** inside the site, at least 2 of 3 independent signals agree:
+  - optical: it turned into a bright non-soil surface (the structure attribute of section 2)
+  - time: it did not return to a crop cycle by spring 2026 (not green in both springs)
+  - radar: Sentinel-1 VV rose by at least +2 dB
+
+  With only Sentinel-2 available, the optical signal alone is used.
+- **Hotspot:** an 8-connected group of hotspot pixels of at least 500 m² (half the MMU). Groups are ranked by pixels × mean number of agreeing signals; the best 5 are kept.
+- **Location:** the centre of the member pixel nearest the group centroid, so it is always inside the site.
+
+Result: 228 hotspots in 82 large sites. In CHG-274 the 5 hotspots (6.8 to 17.7 ha) sit on or next to the new building blocks and road crossings visible in 2025, with radar +3.7 to +4.5 dB, although the site as a whole has a radar median of −1.4 dB because most of it is freshly graded bare ground. The 80 large sites without a hotspot have a median crop-cycle share of 1.00 and a median radar change of −2.6 dB; their note says so, which suggests field-level change rather than construction. A visual check of 3 large sites with hotspots (CHG-014, CHG-073, CHG-209) and the 3 highest-ranked without (CHG-1214, CHG-1399, CHG-1427) found construction or clearing at every hotspot and crop fields in all three sites without one (a visual check, not official labels). The hotspot parameters (10 ha, 500 m², 2 of 3, top 5) are design choices, not fitted to any reference point.
 
 ## Parameters and how they were chosen
 
@@ -210,7 +227,7 @@ Matching follows the brief: a point counts as flagged if it is inside a candidat
 - **Sentinel-1 is used for ranking only.** At 10 m, sigma0 medians are too noisy for pixel detection, so structures on already-bare land are still under-detected (the 4 missed buildings). The back-end offers sigma0 rather than terrain-flattened gamma0; terrain effects cancel in a same-track change over this mostly flat pilot. Smooth new paving lowers backscatter and therefore gets no radar bonus.
 - **Spectral ambiguity.** The gate thresholds are a hand fit to 8 development points, and bright dry ground, greenhouse film or stored materials can look like new surfaces at 10 m.
 - **Seasonal layers.** The 2026 layer uses imagery after the second observation period. It is used for ranking only, never for detection, and the review date (December 2026) makes it available. A field cleared for construction in mid-2025 and then replanted would be ranked low.
-- **Large zones.** Sites are 8-connected components, so a large earthwork can form one polygon of several hundred hectares (the biggest is 716 ha). Its caveat tells reviewers to inspect the brightest parts first.
+- **Large zones.** Sites are 8-connected components, so a large earthwork can form one polygon of several hundred hectares (the biggest is 716 ha). Review hotspots (section 7) point to where to start, but the polygon itself is still one site.
 - **OSM context.** OSM buildings are a map layer only; "not in OSM" is never treated as evidence of anything.
 
 ## Changelog
@@ -226,7 +243,8 @@ Matching follows the brief: a point counts as flagged if it is inside a candidat
   - valid geometries and strictly interior points (14 sites previously had their point on the polygon edge)
 
   Detection counts are unchanged except for removed water sites. A "structure" detection gate, designed after reviewing the validation misses, was tested and **rejected** because it added about 1,800 noisy sites and 2 false positives. It survives only as a ranking attribute and changes no validation count.
-- **v2.1 (this version):** threshold sensitivity analysis (`scripts/sensitivity.py`, `docs/sensitivity.csv`). Sentinel-1 per-track VV/VH change (Copernicus Data Space, openEO) as ranking and confidence evidence; `sensors_used = S2+S1`; radar values in reasons, evidence notes and the app. Detection and the 26-point counts are unchanged. The first Sentinel-1 attempt, mixing tracks in one composite, was replaced by the per-track change. The pre-radar version is tagged `v2-before-s1`.
+- **v2.1:** threshold sensitivity analysis (`scripts/sensitivity.py`, `docs/sensitivity.csv`). Sentinel-1 per-track VV/VH change (Copernicus Data Space, openEO) as ranking and confidence evidence; `sensors_used = S2+S1`; radar values in reasons, evidence notes and the app. Detection and the 26-point counts are unchanged. The first Sentinel-1 attempt, mixing tracks in one composite, was replaced by the per-track change. The pre-radar version is tagged `v2-before-s1`.
+- **v2.2 (this version):** review hotspots inside sites of 10 ha or more (`src/server/hotspots.ts`, `outputs/review_hotspots.csv`, `hotspot_count`, "Inspect first" in evidence notes, numbered markers and an "Inspect first" list in the app). Detection, polygons, ranks and the 26-point counts are unchanged.
 
 ## AI disclosure
 - Claude (Anthropic, via claude.ai) was used to review the solution against the brief, to inspect imagery and outputs, to design and write the v2 code changes (ranking, seasonal layers, explanations, previews, geometry fixes), and to draft this README.
@@ -240,7 +258,7 @@ Matching follows the brief: a point counts as flagged if it is inside a candidat
 
 ## Repository layout
 ```
-src/server/   analysis.ts (detection, scoring), explain.ts (reasons, labels), seasonal.ts, export.ts, preview.ts, geometry.ts
+src/server/   analysis.ts (detection, scoring), explain.ts (reasons, labels), hotspots.ts, seasonal.ts, export.ts, preview.ts, geometry.ts
 src/web/      React UI (map, queue, validation, export)
 src/electron/ desktop shell
 scripts/      fetch_seasonal_ndvi.py (seasonal layers), fetch_s1_backscatter.py (radar layer), sensitivity.py, requirements.txt

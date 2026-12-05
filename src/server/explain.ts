@@ -1,4 +1,5 @@
 import type { Candidate, ChangeType, Confidence, SiteMetrics } from "../shared/model.js";
+import { HOTSPOT_SITE_M2 } from "./hotspots.js";
 
 // Turns each site's measured metrics into the review-queue text fields and labels.
 // Every rule is a fixed, documented threshold; nothing here changes detection or ranking.
@@ -93,7 +94,7 @@ export function explain(site: Candidate, total: number, period1: string, period2
   if (m.followupUsed && m.cropCycleShare >= 0.5) caveats.push("most of the site was green in both spring 2025 and spring 2026, which matches crop rotation or a paused site rather than lasting construction");
   else if (!m.followupUsed && m.seasonalUsed && m.seasonalShare >= 0.5) caveats.push("much of the site was green in Apr-Jul 2025, so this may be seasonal harvest or very recent clearing");
   if (!m.seasonalUsed && m.agriPenalty) caveats.push("green-to-bare-soil without structure evidence may be seasonal harvest or ploughing");
-  if (a > 500_000) caveats.push("very large connected zone that may merge several plots; inspect the brightest parts first");
+  if (a > 500_000) caveats.push("very large connected zone that may merge several plots; start with the listed hotspots");
   if (type === "building_footprint" || type === "paved_surface") caveats.push("bright surfaces can also be dry compacted ground, greenhouse film or stored materials");
   if (!caveats.length) caveats.push("physical change only; confirm with high-resolution imagery or a site visit");
   const evidence = "Sentinel-2 L2A " + period1 + " vs " + period2 + (m.seasonalUsed ? " plus clear Apr-Jul 2025 scenes (avg " + m.seasonalObsMean.toFixed(0) + " looks per pixel)" : "") +
@@ -106,7 +107,17 @@ export function explain(site: Candidate, total: number, period1: string, period2
       (m.s1VhChange !== null ? " (VH " + f2(m.s1VhChange) + " dB)" : "") : "") + ". " +
     observed[type] + (m.radarConfirmed ? " Radar backscatter rose, which supports new vertical structures." :
       m.radarUsed && m.s1VvChange !== null && m.s1VvChange <= -2 ? " Radar backscatter fell, as after smoothing (paving, grading) or vegetation loss." : "") +
-    " Caveat: " + caveats.slice(0, 2).join("; ") + ".";
+    hotspotText(site) + " Caveat: " + caveats.slice(0, 2).join("; ") + ".";
 
   return { priorityReason, evidence, changeType: type, confidence: conf, sensorsUsed: m.radarUsed ? "S2+S1" as const : "S2" as const };
+}
+
+function hotspotText(site: Candidate) {
+  const spots = site.hotspots ?? [], m = site.metrics;
+  if (!spots.length) return site.areaM2 >= HOTSPOT_SITE_M2 && ((m.seasonalUsed && m.followupUsed) || m.radarUsed)
+    ? " No review hotspot: no part of the site has two agreeing construction signals." : "";
+  const top = spots[0];
+  return " Inspect first: " + spots.length + " hotspot" + (spots.length > 1 ? "s" : "") + " (review_hotspots.csv); #1 is " +
+    (top.areaM2 / 10000).toFixed(2) + " ha at " + top.location[1].toFixed(5) + ", " + top.location[0].toFixed(5) +
+    (top.signals ? " (" + top.signals + ")" : "") + ".";
 }

@@ -216,3 +216,11 @@ footer span + span { padding-left: 12px; border-left: 1px solid #bccadd; }
   .inspector-body { padding: 10px; }
   .details div { grid-template-columns: 34% 66%; }
 }
+.hotspots { margin: 2px 0 10px 18px; padding: 0; font-size: 13px; line-height: 1.4; }
+.hotspots li { margin: 3px 0; }
+.hotspots li::marker { color: #e8622c; font-weight: 700; }
+.map-hotspot {
+  position: absolute; z-index: 1; transform: translate(-50%,-50%); width: 19px; height: 19px; border: 2px solid #fff;
+  border-radius: 50%; background: #ff7a45; color: #fff; font-size: 11px; font-weight: 700; line-height: 15px; text-align: center;
+  box-shadow: 0 1px 3px #0006; cursor: help;
+}

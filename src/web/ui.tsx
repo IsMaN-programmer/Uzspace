@@ -110,6 +110,13 @@ export function SiteDetails({ dataset, site, action, label, icon = "locate" }: {
           site.metrics.s1VvChange.toFixed(1)} dB{site.metrics.radarConfirmed ? " · structure signal" : ""}</dd></div>}
       </dl>
       <Thumbnails dataset={dataset} polygons={site.polygons} bounds={site.bounds} />
+      {site.hotspots && site.hotspots.length > 0 && <>
+        <h3>Inspect first</h3>
+        <ol className="hotspots">{site.hotspots.map(h => <li key={h.rank}>
+          <strong>{(h.areaM2 / 10000).toFixed(2)} ha</strong> · {h.location[1].toFixed(5)}, {h.location[0].toFixed(5)}
+          {h.signals && <span className="muted"> · {h.signals}</span>}
+        </li>)}</ol>
+      </>}
       <h3>Priority reason</h3>
       <p className="evidence">{site.priorityReason}</p>
       <h3>Evidence note</h3>

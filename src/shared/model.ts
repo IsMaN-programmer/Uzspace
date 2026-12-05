@@ -74,6 +74,18 @@ export type SiteMetrics = {
 export type ChangeType = "building_footprint" | "paved_surface" | "earthworks" | "road" | "other";
 export type Confidence = "high" | "medium" | "uncertain";
 
+export type Hotspot = {
+  rank: number;
+  location: Position;
+  projected: Position;
+  areaM2: number;
+  pixels: number;
+  structureShare: number;
+  persistentShare: number | null;
+  radarVv: number | null;
+  signals: string;
+};
+
 export type Candidate = {
   id: string;
   rank: number;
@@ -88,6 +100,7 @@ export type Candidate = {
   changeType: ChangeType;
   confidence: Confidence;
   sensorsUsed: "S2" | "S2+S1";
+  hotspots?: Hotspot[];
   metrics: SiteMetrics;
 };
 
