@@ -1,5 +1,5 @@
 metric,value,unit,notes
-candidate_change_sites_count,5758,count,"Minimum mapped area 1000 m2; ranking uses the Apr-Jul 2025 re-greening layer and Apr-Jul 2026 follow-up layer (mode rank, detection unchanged)"
+candidate_change_sites_count,5758,count,"Minimum mapped area 1000 m2; ranking uses the Apr-Jul 2025 re-greening layer and Apr-Jul 2026 follow-up layer (mode rank, detection unchanged); Sentinel-1 VV change used as ranking evidence"
 candidate_change_total_area_m2,86952800,m2,Computed in EPSG:32642
 candidate_change_total_area_ha,8695.2800,ha,Total area divided by 10000
 diag_supported_detections,6,count,Reference construction_change / flagged
