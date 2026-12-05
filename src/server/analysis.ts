@@ -3,7 +3,7 @@ import { join } from "node:path";
 import clipping from "polygon-clipping";
 import { matchDistance, minimumArea, type Candidate, type DatasetInfo, type Grid, type MultiPolygon,
   type Position, type Reference, type Ring, type Run, type Step, type Validation } from "../shared/model.js";
-import { areaOf, boundsOf, contains, distanceToBounds, distanceToLines, lonLat, perimeterOf, withinDistance } from "./geometry.js";
+import { areaOf, boundsOf, contains, distanceToBounds, distanceToLines, lonLat, perimeterOf, separateTouchingRings, withinDistance } from "./geometry.js";
 import { readRaster, readReferences, sources } from "./dataset.js";
 import { decodeGeometry, openReadOnly } from "./geopackage.js";
 import { followupFile, readSeasonal, seasonalNoData, type Seasonal } from "./seasonal.js";
@@ -244,9 +244,10 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
     }
     if (tail * grid.pixel ** 2 < minimumArea) continue;
     const cells = queue.subarray(0, tail);
-    const polygons = componentGeometry(cells, grid, dataset.boundary);
-    const areaM2 = areaOf(polygons);
-    const perimeterM = perimeterOf(polygons);
+    const raw = componentGeometry(cells, grid, dataset.boundary);
+    const areaM2 = areaOf(raw);
+    const perimeterM = perimeterOf(raw);
+    const polygons = separateTouchingRings(raw);
     // Principal-axis length from the pixel second moments (a uniform strip of length L has variance
     // L^2/12 along its axis); width = area / length. Used by the "road" change_type rule.
     const mc = sumC / tail, mr = sumR / tail;
@@ -255,13 +256,17 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
     const lengthM = Math.max(grid.pixel, Math.sqrt(12 * major) * grid.pixel);
     if (areaM2 + 0.00001 < minimumArea) continue;
     let best = Infinity;
+    // Representative point: the centroid of pixel centres if it lies strictly inside (>= 1 m from any
+    // edge), otherwise the nearest pixel centre that does. A centroid can fall exactly on a pixel edge,
+    // which is on the boundary rather than inside.
+    const inside = (point: Position) => contains(point, polygons) && distanceToLines(point, polygons.flat()) >= 1;
     let projectedPoint = world(grid, sumC / tail, sumR / tail);
-    if (!contains(projectedPoint, polygons)) {
+    if (!inside(projectedPoint)) {
       for (const p of cells) {
         const c = p % grid.width, r = (p - c) / grid.width;
         const distance = (c + 0.5 - sumC / tail) ** 2 + (r + 0.5 - sumR / tail) ** 2;
         const point = world(grid, c + 0.5, r + 0.5);
-        if (distance < best && contains(point, polygons)) { best = distance; projectedPoint = point; }
+        if (distance < best && inside(point)) { best = distance; projectedPoint = point; }
       }
     }
     const ndvi2023 = ndvi23Sum / tail, ndvi2025 = ndvi25Sum / tail;

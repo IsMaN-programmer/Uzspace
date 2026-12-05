@@ -5,23 +5,33 @@ import type { DatasetInfo, Grid, Ring } from "../shared/model.js";
 import { readRaster, sources } from "./dataset.js";
 import { decodeGeometry, openReadOnly } from "./geopackage.js";
 
-const previewWidth = 1500;
+// Previews are rendered at the native 10 m grid (one PNG pixel = one Sentinel-2 pixel), so reviewers
+// can zoom to single pixels instead of a downsampled image.
 function previewImage(grid: Grid) {
-  return new PNG({ width: previewWidth, height: Math.round(grid.height * previewWidth / grid.width) });
+  return new PNG({ width: grid.width, height: grid.height });
 }
 
-function renderRgb(values: Uint16Array, grid: Grid) {
+function stretch(low: number, high: number, gamma: number) {
+  return Uint8Array.from({ length: 65536 }, (_, value) =>
+    Math.round(255 * Math.min(1, Math.max(0, (value - low) / (high - low))) ** gamma));
+}
+
+// Band order in the 6-band stack: 0 B02, 1 B03, 2 B04, 3 B08, 4 B11, 5 B12.
+// true colour = B04/B03/B02; SWIR false colour = B12/B08/B04 (bare soil pink-red, roofs and concrete
+// white-cyan, vegetation green, water dark), which separates new hard surfaces from ploughed fields.
+const composites = {
+  true: { bands: [2, 1, 0], lut: stretch(180, 3320, 0.88) },
+  swir: { bands: [5, 3, 2], lut: stretch(200, 4500, 0.85) },
+} as const;
+
+function renderRgb(values: Uint16Array, grid: Grid, kind: keyof typeof composites) {
   const png = previewImage(grid);
-  const lut = Uint8Array.from({ length: 65536 }, (_, value) =>
-    Math.round(255 * Math.min(1, Math.max(0, (value - 180) / 3140)) ** 0.88));
-  for (let y = 0; y < png.height; y++) for (let x = 0; x < png.width; x++) {
-    const row = Math.floor((y + 0.5) * grid.height / png.height);
-    const col = Math.floor((x + 0.5) * grid.width / png.width);
-    const offset = (row * grid.width + col) * 6, dst = (y * png.width + x) * 4;
+  const { bands: [r, g, b], lut } = composites[kind];
+  for (let p = 0, offset = 0, dst = 0; p < grid.width * grid.height; p++, offset += 6, dst += 4) {
     const present = values[offset] !== 65535;
-    png.data[dst] = present ? lut[values[offset + 2]] : 238;
-    png.data[dst + 1] = present ? lut[values[offset + 1]] : 241;
-    png.data[dst + 2] = present ? lut[values[offset]] : 248;
+    png.data[dst] = present ? lut[values[offset + r]] : 238;
+    png.data[dst + 1] = present ? lut[values[offset + g]] : 241;
+    png.data[dst + 2] = present ? lut[values[offset + b]] : 248;
     png.data[dst + 3] = 255;
   }
   return PNG.sync.write(png, { colorType: 2 });
@@ -66,7 +76,8 @@ export async function buildPreview(dataset: DatasetInfo, target: string) {
   await mkdir(target, { recursive: true });
   for (const source of ["before", "after"] as const) {
     const values = await readRaster(join(dataset.path, sources[source]), 6, dataset.grid);
-    await writeFile(join(target, source + ".png"), renderRgb(values, dataset.grid));
+    await writeFile(join(target, source + ".png"), renderRgb(values, dataset.grid, "true"));
+    await writeFile(join(target, source + "_swir.png"), renderRgb(values, dataset.grid, "swir"));
   }
   for (const kind of ["roads", "buildings"] as const) await writeFile(join(target, kind + ".png"), renderContext(dataset, kind));
   await writeFile(join(target, "dataset-key.txt"), dataset.key, "utf8");

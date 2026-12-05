@@ -111,7 +111,7 @@ function ValidationView({ dataset, run, locate }: { dataset: DatasetInfo; run: R
             <div><dt>Site ID</dt><dd>{point.siteId ?? "—"}</dd></div>
             <div><dt>Location</dt><dd>{coordinates(lonLat(point.position))}</dd></div>
           </dl>
-          <Thumbnails dataset={dataset} bounds={[point.position[0] - 80, point.position[1] - 80, point.position[0] + 80, point.position[1] + 80]} />
+          <Thumbnails dataset={dataset} marker={point.position} bounds={[point.position[0] - 80, point.position[1] - 80, point.position[0] + 80, point.position[1] + 80]} />
           <button className="button outline" onClick={() => locate(point)}><Icon name="locate" />Open on map</button>
         </div>
       </aside>}

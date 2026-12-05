@@ -29,6 +29,7 @@ export function LayerPanel({ layers, toggle }: { layers: Layers; toggle: (name: 
 
 type Camera = { x: number; y: number; zoom: number };
 type CompareMode = "Before" | "Compare" | "After";
+type Palette = "true" | "swir";
 const limit = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 const maxZoom = 20;
 
@@ -47,6 +48,8 @@ export function MapSurface({ dataset, ready, run, selected, focus, layers, onSel
   const [camera, setCamera] = useState<Camera>(initialCamera);
   const [mode, setMode] = useState<CompareMode>("Compare");
   const [split, setSplit] = useState(50);
+  const [palette, setPalette] = useState<Palette>("true");
+  const image = (side: "before" | "after") => previewUrl(dataset, palette === "swir" ? side + "_swir" : side);
   const minimumScale = Math.max(size.width / grid.width, size.height / grid.height);
 
   function keepInFrame(next: Camera): Camera {
@@ -181,7 +184,9 @@ export function MapSurface({ dataset, ready, run, selected, focus, layers, onSel
     if (found) onSelect(found);
   }
 
-  const position = { width: grid.width, height: grid.height, transform: "translate(" + px + "px," + py + "px) scale(" + scale + ")" };
+  // Sharp Sentinel-2 pixels once each covers 2+ screen pixels; smooth when zoomed out (avoids aliasing).
+  const position = { width: grid.width, height: grid.height, transform: "translate(" + px + "px," + py + "px) scale(" + scale + ")",
+    imageRendering: scale >= 2 ? "pixelated" as const : "auto" as const };
   const tag = selected && layers.sites && !focus?.reference ? toScreen(selected.projectedPoint) : null;
   const scaleWidth = [50, 100, 200, 500, 1000, 2000, 5000, 10000].filter(m => m * scale / grid.pixel <= 112).at(-1) ?? 20;
   const scaleText = scaleWidth >= 1000 ? number(scaleWidth / 1000) + " km" : scaleWidth + " m";
@@ -207,10 +212,10 @@ export function MapSurface({ dataset, ready, run, selected, focus, layers, onSel
     onPointerUp={pick} onPointerCancel={() => { drag.current = null; }}>
     {ready ? <>
       <div className="map-plane" style={position}>
-        <img alt="" draggable={false} src={previewUrl(dataset, mode === "After" ? "after" : "before")} />
+        <img alt="" draggable={false} src={image(mode === "After" ? "after" : "before")} />
       </div>
       {mode === "Compare" && <div className="map-cut" style={{ clipPath: "inset(0 0 0 " + split + "%)" }}>
-        <div className="map-plane" style={position}><img alt="" draggable={false} src={previewUrl(dataset, "after")} /></div>
+        <div className="map-plane" style={position}><img alt="" draggable={false} src={image("after")} /></div>
       </div>}
       <div className="map-plane" style={position}>
         {layers.roads && <img alt="" draggable={false} src={previewUrl(dataset, "roads")} />}
@@ -234,6 +239,14 @@ export function MapSurface({ dataset, ready, run, selected, focus, layers, onSel
       </div>}
       {tag && tag[0] > 0 && tag[0] < size.width - 15 && tag[1] > 40 && tag[1] < size.height - 20 &&
         <span className="map-pin" style={{ left: tag[0], top: tag[1] }}>{selected?.id}</span>}
+      <div className="segments palette" data-controls role="group" aria-label="Image colours">
+        <button aria-pressed={palette === "true"} className={palette === "true" ? "on" : ""} onClick={() => setPalette("true")}
+          title="Natural colour (B04, B03, B02)">True colour</button>
+        <button aria-pressed={palette === "swir"} className={palette === "swir" ? "on" : ""} onClick={() => setPalette("swir")}
+          title="False colour (B12, B08, B04): bare soil pink-red, roofs and concrete white-cyan, vegetation green">SWIR</button>
+      </div>
+      {palette === "swir" && <div className="map-legend">B12·B08·B04 &nbsp;
+        <i className="key soil" />bare soil <i className="key hard" />roofs, concrete <i className="key veg" />vegetation</div>}
       <div className="zoom" data-controls>
         <button aria-label="Zoom in" title="Zoom in" disabled={camera.zoom === maxZoom} onClick={() => changeZoom(1.32)}><Icon name="plus" /></button>
         <button aria-label="Zoom out" title="Zoom out" disabled={camera.zoom === 1} onClick={() => changeZoom(1 / 1.32)}><Icon name="minus" /></button>

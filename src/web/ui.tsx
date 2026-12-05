@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { Bounds, Candidate, DatasetInfo, Position } from "../shared/model.js";
+import type { Bounds, Candidate, DatasetInfo, MultiPolygon, Position } from "../shared/model.js";
 
 const sheetWidth = 1448;
 const sheetHeight = 1086;
@@ -59,19 +59,35 @@ export function coordinates([lon, lat]: Position) {
   return Math.abs(lat).toFixed(4) + "° " + (lat >= 0 ? "N" : "S") + ", " + Math.abs(lon).toFixed(4) + "° " + (lon >= 0 ? "E" : "W");
 }
 
-export function Thumbnails({ dataset, bounds }: { dataset: DatasetInfo; bounds: Bounds }) {
+// Before/after crops around a site in true colour and SWIR false colour, with the site outline drawn on top.
+// Coordinates are metres from the grid's north-west corner, so the full-resolution preview is placed 1:1.
+export function Thumbnails({ dataset, polygons = [], bounds, marker }: {
+  dataset: DatasetInfo; polygons?: MultiPolygon; bounds: Bounds; marker?: Position;
+}) {
   const [left, bottom, right, top] = bounds;
   const g = dataset.grid;
-  const span = Math.max(right - left, (top - bottom) * 1.18, 80) * 1.52;
+  const span = Math.max(right - left, (top - bottom) * 1.18, 120) * 1.6;
   const h = span / 1.18;
   const gridW = g.width * g.pixel, gridH = g.height * g.pixel;
-  const x = (((left + right) / 2 - g.west - span / 2) / Math.max(1, gridW - span)) * 100;
-  const y = ((g.north - (bottom + top) / 2 - h / 2) / Math.max(1, gridH - h)) * 100;
-  return <div className="thumbs">{(["before", "after"] as const).map(side => <figure key={side}>
-    <div className="thumb-image" role="img" aria-label={side + " satellite image"}
-      style={{ backgroundImage: "url(" + previewUrl(dataset, side) + ")", backgroundSize: gridW / span * 100 + "% " + gridH / h * 100 + "%",
-        backgroundPosition: Math.min(100, Math.max(0, x)) + "% " + Math.min(100, Math.max(0, y)) + "%" }} />
-    <figcaption>{side === "before" ? "Before" : "After"}</figcaption>
+  const cx = (left + right) / 2 - g.west, cy = g.north - (bottom + top) / 2;
+  const path = polygons.flatMap(polygon => polygon.map(ring =>
+    ring.map(([x, y], i) => (i ? "L" : "M") + (x - g.west).toFixed(1) + " " + (g.north - y).toFixed(1)).join("") + "Z")).join("");
+  const stroke = span / 160;
+  const tiles = [["before", "Before · true colour"], ["after", "After · true colour"],
+    ["before_swir", "Before · SWIR"], ["after_swir", "After · SWIR"]] as const;
+  return <div className="thumbs">{tiles.map(([name, caption]) => <figure key={name}>
+    <svg className="thumb-image" role="img" aria-label={caption} viewBox={[cx - span / 2, cy - h / 2, span, h].join(" ")}
+      preserveAspectRatio="xMidYMid slice">
+      <image href={previewUrl(dataset, name)} x={0} y={0} width={gridW} height={gridH} preserveAspectRatio="none"
+        style={{ imageRendering: "pixelated" }} />
+      <path d={path} fill="none" stroke="#102a43" strokeWidth={stroke * 2.4} fillRule="evenodd" />
+      <path d={path} fill="none" stroke="#63e6ff" strokeWidth={stroke * 1.2} fillRule="evenodd" />
+      {marker && <>
+        <circle cx={marker[0] - g.west} cy={g.north - marker[1]} r={10} fill="none" stroke="#102a43" strokeWidth={stroke * 2.4} />
+        <circle cx={marker[0] - g.west} cy={g.north - marker[1]} r={10} fill="none" stroke="#e3c4ff" strokeWidth={stroke * 1.2} />
+      </>}
+    </svg>
+    <figcaption>{caption}</figcaption>
   </figure>)}</div>;
 }
 
@@ -91,7 +107,7 @@ export function SiteDetails({ dataset, site, action, label, icon = "locate" }: {
         <div><dt>Periods</dt><dd>{dataset.beforeDate} → {dataset.afterDate}</dd></div>
         <div><dt>Sensors</dt><dd>{site.sensorsUsed ?? "S2"}</dd></div>
       </dl>
-      <Thumbnails dataset={dataset} bounds={site.bounds} />
+      <Thumbnails dataset={dataset} polygons={site.polygons} bounds={site.bounds} />
       <h3>Priority reason</h3>
       <p className="evidence">{site.priorityReason}</p>
       <h3>Evidence note</h3>

@@ -93,6 +93,14 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 }
 .segments button { padding: 5px 9px; background: transparent; border: 0; border-radius: 4px; font-weight: 600; font-size: 12px; }
 .segments button.on { background: var(--blue); color: white; }
+.segments.palette { top: auto; bottom: 14px; }
+.map-legend {
+  position: absolute; z-index: 2; bottom: 52px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 5px;
+  padding: 4px 8px; background: #fffffff0; border: 1px solid #c3d0e4; border-radius: 5px; font-size: 11px; font-weight: 600;
+  color: #1d2f44; white-space: nowrap; pointer-events: none;
+}
+.map-legend .key { width: 10px; height: 10px; border-radius: 2px; border: 1px solid #8597ab; display: inline-block; }
+.map-legend .key.soil { background: #d98a8f; } .map-legend .key.hard { background: #dff3f6; } .map-legend .key.veg { background: #4cc74a; }
 .swipe-line { position: absolute; z-index: 1; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 2px #19242590; pointer-events: none; }
 .swipe-handle {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 32px; height: 32px; padding: 0;
@@ -126,8 +134,8 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .details div { min-height: 32px; padding: 6px 4px; border-top: 1px solid #dde7f2; display: grid; grid-template-columns: 38% 62%; align-items: baseline; }
 .details div:last-child { border-bottom: 1px solid #dde7f2; }
 .details dd { font-variant-numeric: tabular-nums; }
-.thumbs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 16px; }
-.thumb-image { aspect-ratio: 1.18; border: 1px solid var(--line); border-radius: 4px; background-color: #e5eaf2; background-repeat: no-repeat; }
+.thumbs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; margin: 4px 0 16px; }
+.thumb-image { display: block; width: 100%; aspect-ratio: 1.18; border: 1px solid var(--line); border-radius: 4px; background-color: #e5eaf2; }
 .thumbs figcaption { text-align: center; margin-top: 4px; font-size: 12px; }
 .inspector h3 { font-size: 14px; margin: 14px 0 4px; }
 .evidence { border: 1px solid var(--line); background: #f5f8fc; border-radius: 5px; padding: 7px 8px; line-height: 1.4; margin: 0 0 12px; }

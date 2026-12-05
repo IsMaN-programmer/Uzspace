@@ -125,5 +125,5 @@ export type StateOverview = Omit<AppState, "run"> & { runId: string | null };
 
 export const minimumArea = 1_000;
 export const matchDistance = 10;
-export const previewNames = ["before.png", "after.png", "roads.png", "buildings.png"] as const;
+export const previewNames = ["before.png", "after.png", "before_swir.png", "after_swir.png", "roads.png", "buildings.png"] as const;
 export type PreviewName = (typeof previewNames)[number];
