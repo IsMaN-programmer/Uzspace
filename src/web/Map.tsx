@@ -133,12 +133,13 @@ export function MapSurface({ dataset, ready, run, selected, focus, layers, onSel
         ctx.lineWidth = site.rank <= 20 ? 1.5 : 1;
         ctx.stroke();
       }
-      if (selected) {
-        trace(selected.polygons);
-        ctx.fillStyle = "#33cbe027"; ctx.fill("evenodd");
-        ctx.strokeStyle = "#102a43"; ctx.lineWidth = 4; ctx.stroke();
-        ctx.strokeStyle = "#63e6ff"; ctx.lineWidth = 2.5; ctx.stroke();
-      }
+    }
+    // The selected site is always outlined, even when the candidate-sites layer is switched off.
+    if (selected) {
+      trace(selected.polygons);
+      ctx.fillStyle = "#33cbe027"; ctx.fill("evenodd");
+      ctx.strokeStyle = "#102a43"; ctx.lineWidth = 4; ctx.stroke();
+      ctx.strokeStyle = "#63e6ff"; ctx.lineWidth = 2.5; ctx.stroke();
     }
     if (focus?.reference) {
       const [x, y] = toScreen(focus.point);
@@ -187,7 +188,7 @@ export function MapSurface({ dataset, ready, run, selected, focus, layers, onSel
   // Sharp Sentinel-2 pixels once each covers 2+ screen pixels; smooth when zoomed out (avoids aliasing).
   const position = { width: grid.width, height: grid.height, transform: "translate(" + px + "px," + py + "px) scale(" + scale + ")",
     imageRendering: scale >= 2 ? "pixelated" as const : "auto" as const };
-  const tag = selected && layers.sites && !focus?.reference ? toScreen(selected.projectedPoint) : null;
+  const tag = selected && !focus?.reference ? toScreen(selected.projectedPoint) : null;
   const scaleWidth = [50, 100, 200, 500, 1000, 2000, 5000, 10000].filter(m => m * scale / grid.pixel <= 112).at(-1) ?? 20;
   const scaleText = scaleWidth >= 1000 ? number(scaleWidth / 1000) + " km" : scaleWidth + " m";
   const keySplit = (event: KeyboardEvent) => {
