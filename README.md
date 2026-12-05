@@ -1,59 +1,214 @@
-# LandWatch — New Tashkent
+# LandWatch: Construction Change Review Queue (New Tashkent)
 
-LandWatch is an offline Windows application for reviewing construction-related surface changes in the New Tashkent pilot. Electron hosts React, TypeScript, and Vite. A local Express server passes the compute work to a Node.js worker, and Prisma stores recent runs in SQLite.
+LandWatch compares two same-season Sentinel-2 L2A scenes of the New Tashkent pilot (17 August 2023 and 16 August 2025), groups changed pixels into candidate sites, and ranks them into a review queue for field officers. It runs offline as a desktop app (Electron, React, TypeScript) or as a command-line pipeline that writes the submission files in `outputs/`.
 
-## Run on Windows
+**Every alert has status `requires_review`.** Satellite imagery shows physical surface change only. It cannot establish whether construction is permitted, and LandWatch never identifies owners or individuals.
 
-Download `LandWatch-Setup-1.0.2-x64.exe` from this repository's [Releases](../../releases) page and follow the installer. Launch **LandWatch** from the Start menu or desktop shortcut. The installer includes Electron, the official paired scenes, and the supporting files.
+## Results at a glance
 
-On **Map**, drag the comparison divider to inspect the same ground in 2023 and 2025. Use the wheel or the zoom buttons to get closer, then drag the map to reach the edges of the pilot. **Run analysis** marks areas with changes worth checking. When the toolbar says **Analysis complete**, use **Review Queue** to pick a site and **Locate on map** to inspect it. **Validation** shows what happened at the 26 reference points. **Export all** creates a dated folder at the selected destination. Stored runs live in the local LandWatch user profile.
+| | Value |
+|---|---|
+| Candidate sites after the 1,000 m² MMU | **5,758** |
+| Total candidate area (EPSG:32642) | **86,952,800 m² (8,695.28 ha)** |
+| Sites the seasonal test marks as an ongoing crop cycle (green in spring 2025 *and* spring 2026), ranked low | 4,261 sites, 7,122 ha (82% of the area) |
+| `confidence = high` | 196 sites, 209.7 ha |
+| Change types | paved_surface 2,119 · earthworks 1,791 · building_footprint 1,716 · road 60 · other 72 |
+| 26-point sample check | Supported 6 · False positive 0 · Missed 4 · Correctly unchanged 10 · Uncertain 6 |
+| Team visual audit of the top 20 (not official labels) | 16 consistent with construction, 2 uncertain, 2 likely not construction |
 
-## Get the data pack
+The site count and area are a candidate list for review, not an estimate of construction or of unpermitted building. Most of the area is agricultural transition that the queue deliberately ranks low (see [False positives](#4-false-positives-agriculture-and-bare-soil)).
 
-The challenge data pack is not stored in this repository. Download `uzspace_ch2_new_tashkent_pack.zip` (~97 MB) from the Challenge 2 Local Data Pack folder: [Google Drive](PASTE_THE_OFFICIAL_LINK_HERE), also distributed via [hackathon.uzspace.uz](https://hackathon.uzspace.uz). Unzip it so that this path exists:
+## Outputs
 
+All files are in `outputs/` and share the same `site_id`s.
+
+| File | Contents |
+|---|---|
+| `summary_metrics.csv` | Template rows: site count, total area in m² and ha, the 5 diagnostic counts |
+| `review_queue.csv` | All 5,758 sites. Template columns in order (`site_id, lat, lon, area_m2, period_1, period_2, priority_rank, priority_reason, status, evidence_note`), then `change_type, confidence, sensors_used, priority_score` and the metrics behind the score |
+| `review_queue.geojson` | Same queue with polygons, WGS 84 |
+| `candidate_sites.gpkg` | All site polygons, EPSG:32642, with `site_id, area_m2, priority_rank, status, priority_reason, evidence_note, change_type, confidence, sensors_used, priority_score` |
+| `validation_results.csv` | One row per validation point: `point_id, suggested_label, model_output, category`, then `site_id, site_rank, distance_to_nearest_site_m, stratum` |
+
+`lat`/`lon` is a representative point strictly inside each polygon (at least 1 m from any edge). All polygons are valid OGC geometries.
+
+## Reproduce the outputs
+
+Requirements: Node.js 22.13 or later (Windows, macOS or Linux).
+
+1. **Get the data pack.** It is not stored in this repository. Download `uzspace_ch2_new_tashkent_pack.zip` (~97 MB) from the [Challenge 2 Local Data Pack folder](https://drive.google.com/drive/folders/1KKhV4coDRQB4NyWbzpXTvN5AMxkt22zZ) (also linked from [hackathon.uzspace.uz](https://hackathon.uzspace.uz)) and unzip it so that `data/new-tashkent/01_aoi/pilot_boundary.gpkg` exists. Unzipping to `data/new-tashkent/uzspace_ch2_new_tashkent_pack/...` also works. `data/` is git-ignored. To use a copy elsewhere, set `LANDWATCH_DATA_DIR`.
+2. **Run:**
+   ```bash
+   npm ci
+   npm run build
+   npm run outputs      # replaces outputs/ on each run; takes a few seconds
+   ```
+   The two seasonal layers in `layers/` (about 10 MB each) are committed, so the run is fully reproducible offline. They are derived products, not part of the data pack.
+3. **Optional: rebuild the seasonal layers** from Copernicus Sentinel-2 L2A (internet needed, about 20 minutes each, no account):
+   ```bash
+   python3 -m pip install -r scripts/requirements.txt
+   python3 scripts/fetch_seasonal_ndvi.py --pack data/new-tashkent
+   python3 scripts/fetch_seasonal_ndvi.py --pack data/new-tashkent --start 2026-04-01 --end 2026-07-31 --out layers/s2_maxndvi_2026_aprjul.tif
+   ```
+   Before writing anything, the script downloads the pack's own 2025-08-16 scene again and checks that its corrected values match the pack (median |ΔDN| = 0). This catches the Processing Baseline 04.00 offset (+1000 DN), which would otherwise bias NDVI.
+
+`node dist/server/cli.js development data/new-tashkent` prints the 8 development points with their site and seasonal metrics.
+
+## Desktop app
+
+**Windows installer:** download `LandWatch-Setup-1.0.2-x64.exe` from this repository's [Releases](../../releases) page. **From source:** `npm ci && npm run build && npm start`. On first launch the app builds full-resolution previews (about 10 seconds).
+
+- **Map:** swipe between 2023 and 2025, with acquisition dates shown on the map. Toggle **True colour / SWIR**: the SWIR false colour (B12·B08·B04) shows bare soil as pink-red, roofs and concrete as white-cyan and vegetation as green. Previews are at the native 10 m grid, and pixels are drawn sharp when zoomed in.
+- **Run analysis**, then **Review Queue**: each site shows area, priority, location, change type, confidence, observation periods, sensors, before/after thumbnails (true colour and SWIR, site outlined), the priority reason, the evidence note and the `requires_review` status.
+- **Validation:** all 26 points, each with thumbnails. **Export** writes the same five files as the command-line run.
+
+**60-second demo path:** Run analysis → Review Queue → open CHG-003 (a new stadium on 2023 bare land) → Locate on map → swipe → toggle SWIR → read its priority reason → Validation tab → one supported point and one missed point.
+
+## Method
+
+### 1. Inputs and masking
+- Sentinel-2B L2A 6-band stacks (B02, B03, B04, B08, B11, B12), reflectance = DN / 10000, NoData 65535, on the pack's 10 m EPSG:32642 grid (2359 × 2234 px).
+- A pixel is used only if the SCL of **both** dates is 4 (vegetation), 5 (not vegetated) or 7 (unclassified). This drops 0.2% of the AOI; both scenes are 100% cloud-free.
+- Indices: NDVI (B08, B04), NDBI (B11, B08), brightness = mean(B02, B03, B04, B11), visible = mean(B02, B03, B04), BSI = ((B11 + B04) − (B08 + B02)) / ((B11 + B04) + (B08 + B02)). Every ratio guards against division by zero.
+
+### 2. Pixel change rule
+A pixel is a change candidate if any of three transparent gates fires (2025 values unless marked Δ):
+
+| Gate | Conditions | Targets |
+|---|---|---|
+| Clearing (strong) | NDVI ≤ 0.56, ΔNDVI ≤ −0.18, Δbrightness ≥ 0.021, \|ΔNDBI\| ≥ 0.064 | vegetation replaced by a bright surface |
+| Hard surface (strong) | NDVI ≤ 0.265, brightness ≥ 0.167, Δbrightness ≥ 0.015, \|ΔNDBI\| ≥ 0.083 | already-bare land turning into a brighter, harder surface |
+| Weak | NDVI ≤ 0.58, Δbrightness ≥ 0.011, and (ΔNDVI ≤ −0.13 and \|ΔNDBI\| ≥ 0.045, or NDVI ≤ 0.30, brightness ≥ 0.155 and \|ΔNDBI\| ≥ 0.065) | partial change at the edge of a strong cluster |
+
+**Neighbourhood support:** a strong pixel is kept if at least 4 strong pixels lie in its 3×3 window, and a weak pixel if at least 6 do. This suppresses single-pixel co-registration and shadow noise.
+
+### 3. Sites
+- Kept pixels are grouped with **8-connectivity**, polygonized, and clipped to `01_aoi/pilot_boundary.gpkg`. Polygons below the **default MMU of 1,000 m²** (10 pixels) are removed. Nearby polygons are never merged, so each polygon is one `site_id`. All areas are computed in EPSG:32642.
+- **Water filter:** a site whose mean 2025 NDVI is below 0 is open water (pond, canal, flooded pit) and is dropped, which removes 40 sites. This filter is applied per site, because a pixel mask also removed wet pixels inside dev earthworks point DEV-04.
+- **Geometry:** pixel squares that touch only at a corner can make rings touch at a vertex. Those corners get a 1 mm notch, so every polygon is valid. Areas change by less than 0.001 m², and reported areas are computed before this step.
+
+### 4. False positives: agriculture and bare soil
+Two August images cannot separate a harvested field from a graded construction plot: both go from green to bright bare soil. In our first version, 19 of the top 20 sites were such fields, and #1 was a pond. LandWatch therefore adds **time**, using two seasonal layers built from the low-cloud Sentinel-2 L2A scenes of tile 42TWL (SCL-masked) (`scripts/fetch_seasonal_ndvi.py`, details in `layers/README.md`):
+
+- `layers/s2_maxndvi_2025_aprjul.tif`: per-pixel maximum NDVI over 49 scenes, 1 April to 31 July 2025 (median 45 clear looks per pixel).
+- `layers/s2_maxndvi_2026_aprjul.tif`: the same for 35 scenes, 1 April to 31 July 2026, the next growing season (median 33 clear looks per pixel).
+
+What we found, and how we use it:
+- Being green in spring 2025 alone does **not** separate the two cases here. 74% of the pilot grid was green then, and so were the sites containing 3 of the 4 development construction points, because fields were cleared for construction *during* the 2025 season. Excluding those pixels (tested as `LANDWATCH_SEASONAL_MODE=exclude`) dropped dev point DEV-03, so it was rejected.
+- The **next season** separates them. A pixel green (max NDVI ≥ 0.50) in **both** spring 2025 and spring 2026 is still in a crop or vegetation cycle. A pixel that changed in 2025 and did not return to vegetation in 2026 stayed cleared or built.
+- Use: **ranking only; detection is unchanged.** `cropCycleShare` (share of a site green in both springs) lowers the priority, and if it is 0.5 or more the site gets `confidence = uncertain` and the caveat "matches crop rotation or a paused site". Sites cleared during 2025 and still bare in 2026 get that fact in their reason. 4,261 sites (82% of the flagged area) fall in a two-spring crop cycle.
+- **Other false-positive handling:** the water filter above; the SWIR view and SWIR thumbnails, so reviewers can tell soil from concrete; the 3×3 support rule against noise; and a darkening caveat ("possible demolition, regrading, wet soil or shadow, not necessarily a new build"). The `change_type` and caveats never claim a building where only bright ground is visible ("possible roofs or concrete", "can also be dry compacted ground, greenhouse film or stored materials").
+
+### 5. Prioritization
+Each site gets a transparent score (weights fixed in `src/server/analysis.ts`):
+
+| Term | Definition | Weight |
+|---|---|---|
+| structTerm | share of pixels that turned into a bright non-soil surface (Δvisible ≥ 0.025, BSI < 0.08, NDVI ≤ 0.55) / 0.3, capped at 1 | 0.30 |
+| sizeTerm | log10(area / 1,000 m²) / 3, capped at 1 (0 at 0.1 ha, 1 at 100 ha) | 0.25 |
+| brightTerm | mean Δvisible / 0.10, capped at 1 | 0.15 |
+| roadTerm | 1 within 200 m of an OSM trunk/primary/secondary road, falling linearly to 0 at 2 km | 0.15 |
+| persistTerm | 1 − cropCycleShare (did not return to a crop cycle by spring 2026) | 0.15 |
+| seasonalPenalty | 1 if cropCycleShare ≥ 0.5 | −0.30 |
+
+Without the seasonal layers the pipeline falls back to a two-date score (0.35 struct, 0.25 size, 0.20 bright, 0.20 road, minus 0.30 for a field-sized green-to-bare-soil change with no structure evidence).
+
+- **`priority_reason`** is generated for every site from its own numbers: its rank, area and change type, the strongest score contributions in order, its context (expansion into land vegetated in 2023, distance to a named road class, cleared during 2025 and still bare in 2026), and why it was ranked lower. All 5,758 reasons are distinct.
+- **`evidence_note`** gives dates and sensors, mean NDVI 2023 → 2025, ΔNDBI, Δvisible, BSI and seasonal max NDVI, what was observed, and up to two specific caveats.
+- **`change_type`**:
+  - `road`: principal-axis length ≥ 200 m, mean width ≤ 30 m, elongation ≥ 8
+  - `building_footprint`: structure share ≥ 0.30 and Δvisible ≥ 0.05
+  - `paved_surface`: structure share ≥ 0.15
+  - `earthworks`: NDVI ≤ 0.30 and BSI ≥ 0.05
+  - otherwise `other`
+- **`confidence`**:
+  - `uncertain`: a two-spring crop cycle, or area under 2,000 m²
+  - `high`: did not return to a crop cycle (cropCycleShare < 0.2), Δvisible ≥ 0.03, and structure share ≥ 0.3 or area ≥ 5 ha
+  - otherwise `medium`
+- **`sensors_used`** is `S2`. All evidence is Sentinel-2; Sentinel-1 is listed under limitations.
+
+## Parameters and how they were chosen
+
+No threshold, MMU or weight was set using the 26 validation points.
+
+| Parameter | Value | How it was chosen |
+|---|---|---|
+| SCL classes | 4, 5, 7 on both dates | Standard clear-land classes |
+| Gate thresholds (section 2) | as listed | Set by hand on the **8 development points**, so that DEV-01 to 04 (construction) are flagged and DEV-05 to 07 (unchanged) are not. With about 15 thresholds on 8 points this is a fit, not an accuracy estimate (see limitations). |
+| Support rule | ≥ 4 / ≥ 6 strong pixels in 3×3 | Same development check; removes isolated pixels |
+| MMU | 1,000 m² | Brief default and pack validation split |
+| Site water filter | mean NDVI 2025 < 0 | Physical (water has negative NDVI). A pixel-level variant broke DEV-04 and was rejected. |
+| Structure attribute | Δvisible ≥ 0.025, BSI < 0.08, NDVI ≤ 0.55 | DEV-01 (building): Δvisible 0.033, BSI −0.058; DEV-05/06/07 (unchanged): Δvisible 0.006 / 0.013 / 0.000. Tested as a detection gate, it added about 1,800 noisy sites (dry stubble can also reach BSI < 0.08), so it is used for ranking only. |
+| Seasonal green level | max NDVI ≥ 0.50, ≥ 2 clear looks | Irrigated crops here reach 0.76 to 0.97 at canopy; bare or built land stays below 0.3. DEV-02 and DEV-04 (construction) peak at 0.20 and 0.07 in 2026. |
+| Seasonal mode | `rank` | `exclude` dropped DEV-03, so it was rejected on the development points |
+| Score weights, road distances, size scale | as in section 5 | Design choices for a usable queue: structure evidence first, then size, then context. Checked visually on the top 20 (see validation). They do not affect the 26-point counts, which depend only on detection. |
+| change_type, confidence rules | as in section 5 | Physical definitions (strip width at 10 m, soil-like versus non-soil surface) |
+
+## Validation: 26-point sample check
+
+Matching follows the brief: a point counts as flagged if it is inside a candidate polygon or within 10 m of one. Per-point results are in `outputs/validation_results.csv`.
+
+| Category | Count | Examples |
+|---|---|---|
+| Supported detections | 6 | VAL-05 (new building) inside CHG-166, rank 166: still non-vegetated in spring 2026 (max NDVI 0.06). VAL-08 (earthworks) inside CHG-1081. VAL-02 inside CHG-875. |
+| False positives | 0 | None of the 10 unchanged points is flagged |
+| Missed changes | 4 | VAL-01, 03, 04, 06, all `building_structure_change`, 38 to 71 m from the nearest site |
+| Correctly unchanged | 10 | 8 stable vegetation and 2 stable urban points |
+| Uncertain cases | 6 | VAL-21 flagged (CHG-4206), VAL-22 to 26 not flagged |
+| **Total** | **26** | |
+
+**Error analysis**
+- **Missed buildings.** All four misses are new buildings on land that was already bare or mixed (VAL-01: brightness rose over 15 of 25 pixels, but |ΔNDBI| peaked at 0.058). Every gate needs a coincident NDBI shift, and the 3×3 support rule removes narrow or fragmented change: VAL-03 is a narrow corridor (1,700 m² reference patch), and VAL-04 is infill inside a village. We did not change thresholds to recover them (no-tuning rule). Sentinel-1 backscatter increase is the right additional evidence: the reference file reports +3.5 to +9.0 dB at these points.
+- **Low-ranked supported points.** VAL-07, 09 and 10 (`major_earthworks_grading`) are flagged but rank 2,652 to 4,675. At these points, max NDVI was 0.77 to 1.00 in spring 2025 and 0.90 to 1.00 in spring 2026 (3×3 window), which is more consistent with an active crop cycle than with lasting grading. Development point DEV-03, with the same label, behaves the same way (0.86 / 0.84). Small-building points (VAL-02 to 04) are also green in both springs at this window, which is expected for buildings inside gardens and orchards, so we rank rather than delete. We recommend expert review of these reference labels.
+- **Main false-positive mode.** The sample does not test it: none of the 10 unchanged points is a harvested field, so "0 false positives" must not be read as precision. We therefore also audited the queue itself.
+
+**Team visual audit of the top 20** (our own check of the 10 m imagery; not official labels):
+- **16 consistent with construction:** new paved strip and apron at the airfield (CHG-001, 013), a new stadium and a round venue on 2023 bare land (CHG-003, 010), a 14.7 ha clearing with new structures (CHG-002), new roofs and buildings (CHG-004 to 008, 011, 014, 016 to 018, 020).
+- **2 uncertain:** a canal bank (CHG-009) and a cleared orchard (CHG-015).
+- **2 likely not construction:** a field strip beside a road (CHG-012) and a riverbed change (CHG-019).
+- For comparison, the first version's top 20 contained 19 harvested or ploughed fields plus a pond.
+
+**Limitations of the sample check**
+- The validation labels come from the same Sentinel-2 pair (with Sentinel-1A RTC QA) and are marked `expert_verified = False`. The check therefore measures **agreement with image-based reference labels**, not field-verified ground truth.
+- 26 points describe the checked sample only. They are not an area-wide accuracy estimate and say nothing about the overall scale of construction or of unpermitted building.
+
+## Limitations
+- **No Sentinel-1.** Structures on already-bare land are under-detected (the 4 missed buildings). Adding S1 VV/VH change (for example via Copernicus Data Space openEO) is the main next step, and it would make `sensors_used = S2+S1`.
+- **Spectral ambiguity.** The gate thresholds are a hand fit to 8 development points, and bright dry ground, greenhouse film or stored materials can look like new surfaces at 10 m.
+- **Seasonal layers.** The 2026 layer uses imagery after the second observation period. It is used for ranking only, never for detection, and the review date (December 2026) makes it available. A field cleared for construction in mid-2025 and then replanted would be ranked low.
+- **Large zones.** Sites are 8-connected components, so a large earthwork can form one polygon of several hundred hectares (the biggest is 716 ha). Its caveat tells reviewers to inspect the brightest parts first.
+- **OSM context.** OSM buildings are a map layer only; "not in OSM" is never treated as evidence of anything.
+
+## Changelog
+- **v1 (baseline):** 3 gates and support rule; priority = mean spectral change plus an area term capped at 8 ha. Result: 5,798 sites; 19 of the top 20 were harvested fields and #1 was a pond; 2 generic reason strings; outputs not committed; data pack committed.
+- **v2 (this version):**
+  - data pack removed from git, outputs committed
+  - site-level water filter
+  - new transparent score with OSM road context
+  - seasonal layers (2025 and 2026) for ranking, with the 2025-only and `exclude` variants rejected on development points
+  - site-specific reasons, evidence caveats, `change_type`, `confidence`, `review_queue.csv`
+  - per-point validation detail
+  - full-resolution and SWIR previews, outlined thumbnails
+  - valid geometries and strictly interior points (14 sites previously had their point on the polygon edge)
+
+  Detection counts are unchanged except for removed water sites. A "structure" detection gate, designed after reviewing the validation misses, was tested and **rejected** because it added about 1,800 noisy sites and 2 false positives. It survives only as a ranking attribute and changes no validation count.
+
+## AI disclosure
+- Claude (Anthropic, via claude.ai) was used to review the solution against the brief, to inspect imagery and outputs, to design and write the v2 code changes (ranking, seasonal layers, explanations, previews, geometry fixes), and to draft this README.
+- Claude Code in VS Code was used to apply those changes, build, run the pipeline and commit.
+- The team reviewed every change and ran and checked every result. Thresholds were never set from the validation points.
+
+## Data, licences, attribution
+- Contains modified Copernicus Sentinel data (2023, 2025, 2026), processed via Microsoft Planetary Computer, free and open under the Copernicus Data Policy.
+- Map context © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright).
+- The challenge data pack is described in its own `README.md` and is not redistributed here.
+
+## Repository layout
 ```
-data/new-tashkent/01_aoi/pilot_boundary.gpkg
-data/new-tashkent/02_sentinel2/s2_20230817_10m_6band.tif
+src/server/   analysis.ts (detection, scoring), explain.ts (reasons, labels), seasonal.ts, export.ts, preview.ts, geometry.ts
+src/web/      React UI (map, queue, validation, export)
+src/electron/ desktop shell
+scripts/      fetch_seasonal_ndvi.py (seasonal layers), requirements.txt
+layers/       seasonal NDVI layers (derived, committed)
+outputs/      submission files
 ```
-
-(Unzipping to `data/new-tashkent/uzspace_ch2_new_tashkent_pack/...` also works.) `data/` is git-ignored. To use a copy stored elsewhere, set `LANDWATCH_DATA_DIR` to the unpacked folder, or choose **Data → Select data folder** in the app. Pack contents, provenance and licences are described in the pack's own `README.md`.
-
-## Develop and package
-
-Use Windows x64 with Node.js 24 or later. LandWatch reads the pack from `data/new-tashkent` (see above) when run from source. Set `LANDWATCH_DATA_DIR` to the path of another unpacked copy to override this location.
-
-```powershell
-npm ci
-npm run build
-npm start
-```
-
-The Windows packaging command generates previews and includes the data pack in the installer.
-
-```powershell
-npm run package:win -- --config.electronDist=node_modules/electron/dist
-```
-
-To regenerate the submission files in `outputs/` (runs on Windows, macOS and Linux with Node.js 22.13+; the folder is replaced on each run):
-
-```bash
-npm ci
-npm run build
-npm run outputs
-```
-
-The export contains `summary_metrics.csv`, `validation_results.csv`, `review_queue.geojson` (WGS 84), and `candidate_sites.gpkg` (EPSG:32642). Both spatial exports share the same site IDs and include every candidate passing the filter.
-
-## Method and validation
-
-- New Tashkent pilot boundary from `01_aoi/pilot_boundary.gpkg`, with Sentinel-2B L2A dated 17 August 2023 and 16 August 2025.
-- Matching 10 m grids in EPSG:32642. Both SCL masks must label pixels as vegetation, non-vegetated, or unclassified. Missing values are excluded. Brightness is the mean of blue, green, red and SWIR1 reflectance from the supplied DN scale.
-- Three transparent gates look for vegetation loss plus brightening, bright exposed surfaces with substantial changes in NDBI, or a weaker combination supported by strong neighbours. The fixed thresholds and neighbourhood support were chosen using the eight development points. Adjacent pixels are grouped in eight directions, polygonized, clipped to the pilot boundary, and filtered at 1,000 m². Sites whose mean 2025 NDVI is below 0 are open water (ponds, canals) and are dropped.
-- Optional 2025 re-greening test (`layers/s2_maxndvi_2025_aprjul.tif`, built by `scripts/fetch_seasonal_ndvi.py` from clear Sentinel-2 L2A scenes of 1 April to 31 July 2025): pixels that reached NDVI >= 0.60 earlier in the 2025 season are treated as seasonal harvest or ploughing rather than construction, and the share of a site that was green (NDVI >= 0.50) lowers its priority while change that stayed bare all season raises it. With the optional 2026 follow-up layer, only sites green in both spring 2025 and spring 2026 (an ongoing crop cycle) are ranked lower, because fields cleared for construction during 2025 were also green that spring. See `layers/README.md`.
-- A per-pixel structure attribute (visible-band brightening >= 0.025, 2025 bare-soil index < 0.08, 2025 NDVI <= 0.55) is recorded for ranking only; it never adds pixels to the detection mask.
-- Priority combines a structure-evidence share, a log-scaled area term, mean visible-band brightening, and proximity to the nearest trunk/primary/secondary road, minus a penalty for field-sized vegetation-to-bare-soil changes with no structure evidence (likely harvest or ploughing). The review reason and mean spectral changes accompany each site. OSM roads inform both the priority score and the contextual map layer; OSM buildings remain a contextual map layer only.
-- All 26 diagnostic points are checked after filtering. A reference is flagged in a polygon or within 10 m of its boundary. The five category counts are agreement with image-based reference labels for the checked sample.
-- Similar spectral changes can be caused by tillage, harvest, grading, or other surface conditions. The exported status is `requires_review`. Site interpretation and permitting are determined outside this workflow.
-
-Contains modified Copernicus Sentinel data (2023, 2025), processed via Microsoft Planetary Computer. Map context © OpenStreetMap contributors, ODbL. [OpenStreetMap attribution and license](https://www.openstreetmap.org/copyright)
