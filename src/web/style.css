@@ -227,3 +227,6 @@ footer span + span { padding-left: 12px; border-left: 1px solid #bccadd; }
 .map-pin.flip-x { transform: translate(calc(-100% - 7px),-105%); }
 .map-pin.flip-y { transform: translate(7px,6px); }
 .map-pin.flip-x.flip-y { transform: translate(calc(-100% - 7px),6px); }
+.page-jump input { width: 46px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 4px; text-align: center; font: inherit; color: var(--ink, #1d2f44); }
+.page-size { display: flex; align-items: center; gap: 4px; }
+.page-size select { padding: 1px 2px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font: inherit; }

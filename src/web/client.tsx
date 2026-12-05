@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import axios from "axios";
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
@@ -31,30 +31,46 @@ function Empty({ title, description, children }: { title: string; description?: 
   return <div className="empty"><strong>{title}</strong>{description && <p>{description}</p>}{children}</div>;
 }
 
+// Search, sort, page size and page survive switching tabs (the queue view remounts on each visit).
+const queueMemory = { runId: "", search: "", order: "priority", pageSize: 20, page: 0 };
+
 function QueueView({ dataset, run, selected, select, locate }: {
   dataset: DatasetInfo; run: Run; selected: Candidate | null; select: (id: string) => void; locate: (site: Candidate) => void;
 }) {
-  const [search, setSearch] = useState("");
-  const [order, setOrder] = useState("priority");
-  const [page, setPage] = useState(0);
-  const pageSize = 20;
+  if (queueMemory.runId !== run.id) Object.assign(queueMemory, { runId: run.id, search: "", order: "priority", page: 0 });
+  const [search, setSearch] = useState(queueMemory.search);
+  const [order, setOrder] = useState(queueMemory.order);
+  const [pageSize, setPageSize] = useState(queueMemory.pageSize);
   const matching = useMemo(() => {
     const result = run.sites.filter(site => site.id.toLowerCase().includes(search.trim().toLowerCase()));
     return order === "area" ? result.sort((a, b) => b.areaM2 - a.areaM2) : result;
   }, [run, search, order]);
-  const rows = matching.slice(page * pageSize, (page + 1) * pageSize);
   const pages = Math.max(1, Math.ceil(matching.length / pageSize));
+  // Opening the queue for a selected site shows the page that contains it.
+  const [page, setPageState] = useState(() => {
+    const index = selected ? matching.findIndex(site => site.id === selected.id) : -1;
+    return index >= 0 ? Math.floor(index / pageSize) : Math.min(queueMemory.page, pages - 1);
+  });
+  const setPage = (next: number) => setPageState(Math.max(0, Math.min(pages - 1, next)));
+  const [pageText, setPageText] = useState(String(page + 1));
+  useEffect(() => { setPageText(String(page + 1)); }, [page]);
+  useEffect(() => { Object.assign(queueMemory, { search, order, pageSize, page }); }, [search, order, pageSize, page]);
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [page, pageSize]);
+  useEffect(() => { scroller.current?.querySelector(".active-row")?.scrollIntoView({ block: "center" }); }, []);
+  const rows = matching.slice(page * pageSize, (page + 1) * pageSize);
+  const jump = () => { const n = Number.parseInt(pageText, 10); if (Number.isFinite(n)) setPage(n - 1); else setPageText(String(page + 1)); };
   return <div className="split-screen">
     <section className="list-pane">
       <div className="list-tools">
         <div className="pane-title">Review queue</div>
         <label className="search"><Icon name="search" /><input aria-label="Search by site ID" placeholder="Search by site ID"
-          value={search} onChange={e => { setSearch(e.target.value); setPage(0); }} /></label>
-        <select aria-label="Sort sites" value={order} onChange={e => { setOrder(e.target.value); setPage(0); }}>
+          value={search} onChange={e => { setSearch(e.target.value); setPageState(0); }} /></label>
+        <select aria-label="Sort sites" value={order} onChange={e => { setOrder(e.target.value); setPageState(0); }}>
           <option value="priority">Priority</option><option value="area">Largest area</option>
         </select>
       </div>
-      <div className="table-scroll"><table>
+      <div className="table-scroll" ref={scroller}><table>
         <thead><tr><th>Priority</th><th>Site ID</th><th>Area</th><th>Type</th><th>Confidence</th><th>Priority reason</th><th>Status</th></tr></thead>
         <tbody>{rows.map(site => <tr key={site.id} onClick={() => select(site.id)} className={selected?.id === site.id ? "active-row" : ""}>
           <td>{site.rank}</td><td><button className="text-button" onClick={() => select(site.id)}>{site.id}</button></td>
@@ -65,9 +81,17 @@ function QueueView({ dataset, run, selected, select, locate }: {
       <div className="pagination">
         <span>{matching.length ? number(page * pageSize + 1) + "–" + number(Math.min((page + 1) * pageSize, matching.length)) : "0"} of {number(matching.length)}</span>
         <div>
-          <button aria-label="Previous page" disabled={!page} onClick={() => setPage(p => p - 1)}>‹</button>
-          <span>{page + 1} / {pages}</span>
-          <button aria-label="Next page" disabled={page + 1 >= pages} onClick={() => setPage(p => p + 1)}>›</button>
+          <label className="page-size">Rows <select aria-label="Rows per page" value={pageSize} onChange={e => {
+            const size = Number(e.target.value), first = page * pageSize;
+            setPageSize(size); setPageState(Math.floor(first / size));
+          }}>{[20, 50, 100, 250].map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+          <button aria-label="First page" title="First page" disabled={!page} onClick={() => setPage(0)}>«</button>
+          <button aria-label="Previous page" title="Previous page" disabled={!page} onClick={() => setPage(page - 1)}>‹</button>
+          <span className="page-jump"><input aria-label="Page number" inputMode="numeric" value={pageText}
+            onChange={e => setPageText(e.target.value.replace(/[^0-9]/g, ""))} onBlur={jump}
+            onKeyDown={e => { if (e.key === "Enter") jump(); }} /> / {number(pages)}</span>
+          <button aria-label="Next page" title="Next page" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>›</button>
+          <button aria-label="Last page" title="Last page" disabled={page + 1 >= pages} onClick={() => setPage(pages - 1)}>»</button>
         </div>
       </div>
     </section>
