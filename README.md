@@ -1,10 +1,37 @@
 # LandWatch — New Tashkent
 
-LandWatch is an offline Windows application for reviewing construction-related surface changes in the New Tashkent pilot. Electron hosts React, TypeScript, and Vite. A local Express server passes the compute work to a Node.js worker, and Prisma stores recent runs in SQLite.
+LandWatch is an offline desktop application for reviewing construction-related surface changes in the New Tashkent pilot. It runs on Windows, macOS, and Linux. Electron hosts React, TypeScript, and Vite. A local Express server passes the compute work to a Node.js worker, and Prisma stores recent runs in SQLite.
+
+## Download
+
+Prebuilt installers are attached to [GitHub Releases](https://github.com/AsilbekKha/Uzspaceports/releases/latest):
+
+| Platform | File |
+|---|---|
+| Windows x64 | `LandWatch-Setup-<version>-x64.exe` |
+| macOS Intel or Apple silicon | `LandWatch-<version>-mac-<arch>.dmg` (or `.zip`) |
+| Linux x64 | `LandWatch-<version>-linux-x86_64.AppImage` |
+
+The builds are not notarized or signed with a Developer ID. On macOS, right-click the app and choose **Open** the first time, or run `xattr -dr com.apple.quarantine /Applications/LandWatch.app`. On Linux, the AppImage needs FUSE 2 (`libfuse2` on Debian/Ubuntu); if FUSE is unavailable, run it with `--appimage-extract-and-run`.
 
 ## Run on Windows
 
-Open `release/LandWatch-Setup-1.0.2-x64.exe` and follow the installer. Launch **LandWatch** from the Start menu or desktop shortcut. The installer includes Electron, the official paired scenes, and the supporting files.
+Open `LandWatch-Setup-<version>-x64.exe` and follow the installer. Launch **LandWatch** from the Start menu or desktop shortcut. The installer includes Electron, the official paired scenes, and the supporting files.
+
+## Run on macOS
+
+Open the `.dmg`, drag **LandWatch** to Applications, and launch it. The app bundle includes Electron, the official paired scenes, and the supporting files. Stored runs live in `~/Library/Application Support/LandWatch`.
+
+## Run on Linux
+
+Download the AppImage, make it executable, and run it:
+
+```bash
+chmod +x LandWatch-<version>-linux-x86_64.AppImage
+./LandWatch-<version>-linux-x86_64.AppImage
+```
+
+The AppImage includes Electron, the official paired scenes, and the supporting files. Stored runs live in `~/.config/LandWatch`. It needs FUSE 2 (`libfuse2` on Debian/Ubuntu); if FUSE is unavailable, use `--appimage-extract-and-run`.
 
 On **Map**, drag the comparison divider to inspect the same ground in 2023 and 2025. Use the wheel or the zoom buttons to get closer, then drag the map to reach the edges of the pilot. **Run analysis** marks areas with changes worth checking. When the toolbar says **Analysis complete**, use **Review Queue** to pick a site and **Locate on map** to inspect it. **Validation** shows what happened at the 26 reference points. **Export all** creates a dated folder at the selected destination. Stored runs live in the local LandWatch user profile.
 
@@ -12,23 +39,38 @@ The original Sentinel-2 images and the matching `_scl.tif` scene classification 
 
 ## Develop and package
 
-Use Windows x64 with Node.js 24 or later. LandWatch reads the included `data/new-tashkent` pack when run from source. Set `LANDWATCH_DATA_DIR` to the path of another unpacked copy to override this location.
+Use Node.js 24 or later on Windows, macOS, or Linux. LandWatch reads the included `data/new-tashkent` pack when run from source. Set `LANDWATCH_DATA_DIR` to the path of another unpacked copy to override this location.
 
-```powershell
+```bash
 npm ci
 npm run build
 npm start
 ```
 
-The Windows packaging command generates previews and includes the data pack in the installer.
+Each packaging command generates previews, includes the data pack, and writes installers to `release/`. Build on the target operating system; macOS packages require macOS.
 
-```powershell
-npm run package:win -- --config.electronDist=node_modules/electron/dist
+```bash
+npm run package:win     # NSIS installer (x64)
+npm run package:mac     # DMG and ZIP (x64 and arm64)
+npm run package:linux   # AppImage (x64)
 ```
+
+Prisma is generated with engine binaries for Windows, macOS (Intel and Apple silicon), and Linux x64 so that the macOS packaging command can build both architectures on one machine. macOS builds are ad-hoc signed but not notarized, and Windows builds are unsigned; set `CSC_LINK` and `CSC_KEY_PASSWORD` (and the Apple notarization variables) in CI if you need trusted builds.
+
+## Releases
+
+The [release workflow](.github/workflows/release.yml) builds Windows, macOS, and Linux artifacts on every `v*` tag and publishes them to a GitHub release. Bump `version` in `package.json` first, then tag the same version:
+
+```bash
+git tag v0.0.1
+git push origin v0.0.1
+```
+
+You can also run the workflow manually from the Actions tab to test packaging; manual runs upload artifacts but do not publish a release.
 
 To generate the submission exports independently, use a new output directory:
 
-```powershell
+```bash
 npm run analyze -- analyze data/new-tashkent outputs
 ```
 

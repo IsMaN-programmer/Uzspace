@@ -1,9 +1,10 @@
 {
   "name": "landwatch",
   "productName": "LandWatch",
-  "version": "1.0.2",
+  "desktopName": "landwatch.desktop",
+  "version": "0.0.1",
   "description": "Offline construction change review for the New Tashkent pilot",
-  "author": "LandWatch team",
+  "author": { "name": "LandWatch team", "email": "landwatch@users.noreply.github.com" },
   "private": true,
   "type": "module",
   "main": "dist/electron/main.js",
@@ -12,7 +13,10 @@
     "build": "npm run generate && tsc -p tsconfig.node.json && tsc -p tsconfig.web.json && vite build",
     "start": "electron .",
     "analyze": "node dist/server/cli.js",
-    "package:win": "npm run build && node dist/server/cli.js preview data/new-tashkent .pack-preview && electron-builder --win nsis --x64 --publish never"
+    "package:prepare": "node dist/server/cli.js preview data/new-tashkent .pack-preview",
+    "package:win": "npm run build && npm run package:prepare && electron-builder --win --x64 --publish never",
+    "package:mac": "npm run build && npm run package:prepare && electron-builder --mac --x64 --arm64 --publish never",
+    "package:linux": "npm run build && npm run package:prepare && electron-builder --linux --x64 --publish never"
   },
   "dependencies": {
     "@prisma/client": "6.19.0",
@@ -43,16 +47,25 @@
   },
   "build": {
     "appId": "uz.landwatch.desktop",
-    "artifactName": "LandWatch-Setup-${version}-x64.${ext}",
     "directories": { "output": "release", "buildResources": "build" },
-    "files": ["dist/**/*", "generated/prisma/**/*", "package.json"],
+    "files": [
+      "dist/**/*",
+      "generated/prisma/**/*",
+      "package.json",
+      "!node_modules/@prisma/**"
+    ],
     "asarUnpack": ["generated/prisma/*.node"],
     "extraResources": [
       { "from": "data/new-tashkent", "to": "dataset" },
       { "from": ".pack-preview", "to": "preview" }
     ],
     "npmRebuild": false,
-    "win": { "target": "nsis", "icon": "build/icon.ico", "signExecutable": false },
+    "win": {
+      "target": ["nsis"],
+      "icon": "build/icon.ico",
+      "signExecutable": false,
+      "artifactName": "LandWatch-Setup-${version}-${arch}.${ext}"
+    },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
@@ -62,6 +75,21 @@
       "shortcutName": "LandWatch",
       "deleteAppDataOnUninstall": false,
       "differentialPackage": false
+    },
+    "mac": {
+      "target": ["dmg", "zip"],
+      "icon": "build/icon.png",
+      "category": "public.app-category.utilities",
+      "artifactName": "LandWatch-${version}-mac-${arch}.${ext}",
+      "identity": "-"
+    },
+    "dmg": { "title": "LandWatch ${version}" },
+    "linux": {
+      "target": ["AppImage"],
+      "icon": "build/icon.png",
+      "category": "Science",
+      "syncDesktopName": true,
+      "artifactName": "LandWatch-${version}-linux-${arch}.${ext}"
     }
   }
 }
