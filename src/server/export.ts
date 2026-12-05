@@ -22,7 +22,8 @@ export async function exportRun(directory: string, dataset: DatasetInfo, run: Ru
   try {
     const summary = csv([
       ["metric", "value", "unit", "notes"],
-      ["candidate_change_sites_count", run.sites.length, "count", "Minimum mapped area " + run.minimumAreaM2 + " m2"],
+      ["candidate_change_sites_count", run.sites.length, "count", "Minimum mapped area " + run.minimumAreaM2 + " m2" +
+        (run.seasonal ? "; 2025 re-greening test (" + run.seasonal.mode + ") applied" : "")],
       ["candidate_change_total_area_m2", run.areaM2, "m2", "Computed in EPSG:32642"],
       ["candidate_change_total_area_ha", (run.areaM2 / 10000).toFixed(4), "ha", "Total area divided by 10000"],
       ["diag_supported_detections", count("Supported detection"), "count", "Reference construction_change / flagged"],

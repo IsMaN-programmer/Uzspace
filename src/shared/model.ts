@@ -47,6 +47,12 @@ export type SiteMetrics = {
   roadTerm: number;
   agriPenalty: number;
   score: number;
+  seasonalUsed: boolean;
+  seasonalShare: number;
+  seasonalCoverage: number;
+  seasonalMaxNdvi: number | null;
+  persistTerm: number;
+  seasonalPenalty: number;
 };
 
 export type Candidate = {
@@ -83,6 +89,7 @@ export type Run = {
   validation: Validation[];
   areaM2: number;
   minimumAreaM2: number;
+  seasonal: { mode: "exclude" | "rank"; file: string; excludedPixels: number } | null;
 };
 
 export type Step = "Reading local dataset" | "Comparing images" | "Grouping candidate sites" | "Checking reference points" | "Saving results";

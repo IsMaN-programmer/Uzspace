@@ -50,7 +50,8 @@
     "asarUnpack": ["generated/prisma/*.node"],
     "extraResources": [
       { "from": "data/new-tashkent", "to": "dataset" },
-      { "from": ".pack-preview", "to": "preview" }
+      { "from": ".pack-preview", "to": "preview" },
+      { "from": "layers", "to": "layers", "filter": ["*.tif"] }
     ],
     "npmRebuild": false,
     "win": { "target": "nsis", "icon": "build/icon.ico", "signExecutable": false },

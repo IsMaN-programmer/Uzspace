@@ -17,6 +17,7 @@ else {
   void app.whenReady().then(async () => {
     app.setAppUserModelId("uz.landwatch.desktop");
     const root = app.getAppPath();
+    process.env.LANDWATCH_LAYERS_DIR ??= app.isPackaged ? join(process.resourcesPath, "layers") : join(root, "layers");
     local = await createLocalApp({
       userData: app.getPath("userData"),
       data: process.env.LANDWATCH_DATA_DIR ?? (app.isPackaged ? join(process.resourcesPath, "dataset") : join(root, "data", "new-tashkent")),

@@ -22,7 +22,12 @@ try {
         totals[point.category] = (totals[point.category] ?? 0) + 1;
         return totals;
       }, {}),
-      ...(action === "development" ? { development: run.validation.map(({id, label, flagged}) => ({id, label, flagged})) } : {}),
+      seasonal: run.seasonal ?? "not used (no layers/s2_maxndvi_2025_aprjul.tif)",
+      ...(action === "development" ? { development: run.validation.map(({id, label, flagged, siteId}) => {
+        const m = run.sites.find(site => site.id === siteId)?.metrics;
+        return { id, label, flagged, siteId, ...(m ? { seasonalShare: +m.seasonalShare.toFixed(3),
+          seasonalMaxNdvi: m.seasonalMaxNdvi === null ? null : +m.seasonalMaxNdvi.toFixed(3), score: +m.score.toFixed(3) } : {}) };
+      }) } : {}),
     }, null, 2));
   }
 } catch (error) {

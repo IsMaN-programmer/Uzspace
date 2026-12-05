@@ -6,6 +6,27 @@ import { matchDistance, minimumArea, type Candidate, type DatasetInfo, type Grid
 import { areaOf, boundsOf, contains, distanceToBounds, distanceToLines, lonLat, withinDistance } from "./geometry.js";
 import { readRaster, readReferences, sources } from "./dataset.js";
 import { decodeGeometry, openReadOnly } from "./geopackage.js";
+import { readSeasonal, seasonalNoData, type Seasonal } from "./seasonal.js";
+
+// Re-greening test (optional layer layers/s2_maxndvi_2025_aprjul.tif, max NDVI over clear S2 scenes
+// 2025-04-01..07-31, i.e. the same season but before the 2025-08-16 comparison scene).
+// A crop field harvested or ploughed by August was under a canopy earlier in the season;
+// land cleared for construction before spring 2025 was not.
+// - SEASONAL_EXCLUDE (0.60): irrigated crops here reach NDVI 0.76-0.83 at canopy (the harvested
+//   fields audited in the 2023 scene) and dev unchanged-vegetated points sit at 0.61/0.84, while bare
+//   or built land stays below 0.3. A pixel at >= 0.60 in Apr-Jul 2025 had a full canopy in the same
+//   season, so its August bareness is treated as seasonal (harvest/ploughing), not construction.
+// - SEASONAL_GREEN (0.50): softer level used only for ranking (share of a site that was green).
+// - SEASONAL_MIN_OBS (2): at least two clear looks, otherwise the pixel is treated as unknown.
+// Known limitation: a field cleared for construction during May-July 2025 also looked green in spring;
+// with LANDWATCH_SEASONAL_MODE=rank such pixels are kept and only ranked lower.
+const SEASONAL_EXCLUDE = 6000, SEASONAL_GREEN = 5000, SEASONAL_MIN_OBS = 2;
+type SeasonalMode = "exclude" | "rank" | "off";
+function seasonalMode(): SeasonalMode {
+  const mode = process.env.LANDWATCH_SEASONAL_MODE ?? "exclude";
+  if (mode !== "exclude" && mode !== "rank" && mode !== "off") throw new Error("LANDWATCH_SEASONAL_MODE must be exclude, rank or off.");
+  return mode;
+}
 
 function ratio(left: number, right: number) {
   return (left - right) / (left + right || 1);
@@ -38,12 +59,14 @@ function clamp(value: number, low: number, high: number) {
   return Math.min(high, Math.max(low, value));
 }
 
-function signals(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, dataset: DatasetInfo) {
+function signals(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, dataset: DatasetInfo,
+    seasonal: Seasonal | null, exclude: boolean) {
   const grid = dataset.grid;
   const size = grid.width * grid.height;
   const levels = new Uint8Array(size);
   const mask = new Uint8Array(size);
   const structureFired = new Uint8Array(size);
+  let seasonalExcluded = 0;
 
   for (let p = 0; p < size; p++) {
     if (!quality(qa[p]) || !quality(qb[p])) continue;
@@ -77,6 +100,11 @@ function signals(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array,
     if (!clearing && !hardSurface && !weak) continue;
     const c = p % grid.width, r = (p - c) / grid.width;
     if (!contains(world(grid, c + 0.5, r + 0.5), dataset.boundary)) continue;
+    if (exclude && seasonal && seasonal.observations[p] >= SEASONAL_MIN_OBS &&
+        seasonal.maxNdvi[p] !== seasonalNoData && seasonal.maxNdvi[p] >= SEASONAL_EXCLUDE) {
+      seasonalExcluded++;
+      continue;
+    }
     levels[p] = clearing || hardSurface ? 2 : 1;
     if (structure) structureFired[p] = 1;
   }
@@ -93,7 +121,7 @@ function signals(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array,
     }
     mask[p] = support >= (levels[p] === 2 ? 4 : 6) ? 1 : 0;
   }
-  return { mask, structureFired };
+  return { mask, structureFired, seasonalExcluded };
 }
 
 type Road = { highway: string; bounds: [number, number, number, number]; lines: Ring[] };
@@ -157,9 +185,10 @@ function signed(number: number) {
   return (number >= 0 ? "+" : "−") + Math.abs(number).toFixed(3);
 }
 
-function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, dataset: DatasetInfo, roads: Road[], progress: (step: Step) => void): Candidate[] {
+function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, dataset: DatasetInfo, roads: Road[],
+    seasonal: Seasonal | null, mode: SeasonalMode, progress: (step: Step) => void) {
   const grid = dataset.grid;
-  const { mask, structureFired } = signals(a, b, qa, qb, dataset);
+  const { mask, structureFired, seasonalExcluded } = signals(a, b, qa, qb, dataset, seasonal, mode === "exclude");
   progress("Grouping candidate sites");
   const queue = new Int32Array(mask.length);
   const patches: { site: Candidate; score: number }[] = [];
@@ -168,6 +197,7 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
     let tail = 0;
     let sumC = 0, sumR = 0;
     let ndvi23Sum = 0, ndvi25Sum = 0, ndbiChange = 0, brightnessChange = 0, dVisSum = 0, bsi25Sum = 0, structureCount = 0;
+    let seasonalSeen = 0, seasonalGreen = 0, seasonalSum = 0;
     const enqueue = (p: number) => {
       if (mask[p]) { mask[p] = 0; queue[tail++] = p; }
     };
@@ -183,6 +213,11 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
       dVisSum += visible(b, i) - visible(a, i);
       bsi25Sum += bsi(b, i);
       structureCount += structureFired[p];
+      if (seasonal && seasonal.observations[p] >= SEASONAL_MIN_OBS && seasonal.maxNdvi[p] !== seasonalNoData) {
+        seasonalSeen++;
+        seasonalSum += seasonal.maxNdvi[p] / 10000;
+        if (seasonal.maxNdvi[p] >= SEASONAL_GREEN) seasonalGreen++;
+      }
       for (let row = Math.max(0, r - 1); row <= Math.min(grid.height - 1, r + 1); row++) {
         for (let col = Math.max(0, c - 1); col <= Math.min(grid.width - 1, c + 1); col++) enqueue(row * grid.width + col);
       }
@@ -229,18 +264,34 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
     // most likely harvest or ploughing; large zones are exempt because the New Tashkent
     // core itself is a green -> bare-soil change.
     const agriPenalty = ndvi2023 >= 0.6 && ndvi2025 <= 0.3 && bsi2025 >= 0.10 && structureShare < 0.10 && areaM2 < 500_000 ? 1 : 0;
-    const score = 0.35 * structTerm + 0.25 * sizeTerm + 0.20 * brightTerm + 0.20 * roadTerm - 0.30 * agriPenalty;
+    // Seasonal evidence (only when the re-greening layer exists and covers at least half the site):
+    // seasonalShare = share of observed pixels that were green (max NDVI >= 0.50) in Apr-Jul 2025.
+    const seasonalCoverage = seasonalSeen / tail;
+    const seasonalUsed = Boolean(seasonal) && mode !== "off" && seasonalCoverage >= 0.5;
+    const seasonalShare = seasonalSeen ? seasonalGreen / seasonalSeen : 0;
+    const seasonalMaxNdvi = seasonalSeen ? seasonalSum / seasonalSeen : null;
+    // persistTerm: rewards change that stayed non-vegetated through the 2025 season.
+    const persistTerm = seasonalUsed ? 1 - seasonalShare : 0;
+    // seasonalPenalty: most of the site re-greened in 2025, so the August bareness is likely seasonal.
+    const seasonalPenalty = seasonalUsed && seasonalShare >= 0.5 ? 1 : 0;
+    // Without the layer the original two-date score is kept unchanged; with it, direct seasonal
+    // evidence replaces the two-date agriPenalty heuristic.
+    const score = seasonalUsed
+      ? 0.30 * structTerm + 0.25 * sizeTerm + 0.15 * brightTerm + 0.15 * roadTerm + 0.15 * persistTerm - 0.30 * seasonalPenalty
+      : 0.35 * structTerm + 0.25 * sizeTerm + 0.20 * brightTerm + 0.20 * roadTerm - 0.30 * agriPenalty;
 
     patches.push({ score, site: {
       id: "", rank: 0, status: "requires_review", areaM2: Math.round(areaM2 * 100) / 100,
       location: lonLat(projectedPoint), projectedPoint, polygons, bounds: boundsOf(polygons),
       priorityReason: reason, evidence: explanation,
       metrics: { ndvi2023, ndvi2025, dVis, bsi2025, structureShare, roadDistanceM, roadClass,
-        sizeTerm, structTerm, brightTerm, roadTerm, agriPenalty, score },
+        sizeTerm, structTerm, brightTerm, roadTerm, agriPenalty, score,
+        seasonalUsed, seasonalShare, seasonalCoverage, seasonalMaxNdvi, persistTerm, seasonalPenalty },
     } });
   }
-  return patches.sort((a, b) => b.score - a.score || b.site.areaM2 - a.site.areaM2)
+  const sites = patches.sort((a, b) => b.score - a.score || b.site.areaM2 - a.site.areaM2)
     .map(({site}, i) => ({ ...site, rank: i + 1, id: "CHG-" + String(i + 1).padStart(3, "0") }));
+  return { sites, seasonalExcluded };
 }
 
 function checkReference(reference: Reference, sites: Candidate[]): Validation {
@@ -268,13 +319,16 @@ export async function analyze(dataset: DatasetInfo, progress: (step: Step) => vo
   ]);
   progress("Comparing images");
   const roads = loadRoads(dataset.path);
-  const sites = detect(a, b, qa, qb, dataset, roads, progress);
+  const mode = seasonalMode();
+  const seasonal = mode === "off" ? null : await readSeasonal(grid);
+  const { sites, seasonalExcluded } = detect(a, b, qa, qb, dataset, roads, seasonal, mode, progress);
   progress("Checking reference points");
   const validation = readReferences(dataset.path, split).map(point => checkReference(point, sites));
   progress("Saving results");
   return {
     id: randomUUID(), datasetKey: dataset.key, createdAt: new Date().toISOString(),
     sites, validation, minimumAreaM2: minimumArea,
+    seasonal: seasonal && mode !== "off" ? { mode, file: seasonal.path, excludedPixels: seasonalExcluded } : null,
     areaM2: Math.round(sites.reduce((sum, site) => sum + site.areaM2, 0) * 100) / 100,
   };
 }
