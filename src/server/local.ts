@@ -7,7 +7,7 @@ import helmet from "helmet";
 import { z } from "zod";
 import type { AddressInfo } from "node:net";
 import type { AppState, DatasetInfo } from "../shared/model.js";
-import { previewNames } from "../shared/model.js";
+import { METHOD_VERSION, previewNames } from "../shared/model.js";
 import type { Request, WorkerMessage } from "./worker.js";
 import { inspectDataset } from "./dataset.js";
 import { openHistory } from "./db.js";
@@ -58,7 +58,9 @@ export async function createLocalApp(paths: Paths) {
       const cached = join(paths.userData, "preview", data.key);
       const prebuilt = paths.preview && await matchesPreview(paths.preview, data.key) ? paths.preview : undefined;
       const ready = prebuilt || await matchesPreview(cached, data.key);
-      const previous = await history.latest(data.key);
+      // A run saved by an older version of the method is not reopened; the user runs the analysis again.
+      const stored = await history.latest(data.key);
+      const previous = stored?.method === METHOD_VERSION ? stored : null;
       if (remember) await history.rememberDataset(data.path);
       const oldWorker = previewWorker;
       previewWorker = null;

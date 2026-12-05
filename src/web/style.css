@@ -224,3 +224,6 @@ footer span + span { padding-left: 12px; border-left: 1px solid #bccadd; }
   border-radius: 50%; background: #ff7a45; color: #fff; font-size: 11px; font-weight: 700; line-height: 15px; text-align: center;
   box-shadow: 0 1px 3px #0006; cursor: help;
 }
+.map-pin.flip-x { transform: translate(calc(-100% - 7px),-105%); }
+.map-pin.flip-y { transform: translate(7px,6px); }
+.map-pin.flip-x.flip-y { transform: translate(calc(-100% - 7px),6px); }

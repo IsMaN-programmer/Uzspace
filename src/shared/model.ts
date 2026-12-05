@@ -119,8 +119,12 @@ export type Validation = Reference & {
   distanceM: number;
 };
 
+// Bump when the method changes, so the app does not reopen a run made by older code.
+export const METHOD_VERSION = "2.2";
+
 export type Run = {
   id: string;
+  method?: string;
   datasetKey: string;
   createdAt: string;
   sites: Candidate[];

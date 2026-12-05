@@ -3,6 +3,7 @@ import { join } from "node:path";
 import clipping from "polygon-clipping";
 import { matchDistance, minimumArea, type Candidate, type DatasetInfo, type Grid, type MultiPolygon,
   type Position, type Reference, type Ring, type Run, type Step, type Validation } from "../shared/model.js";
+import { METHOD_VERSION } from "../shared/model.js";
 import { areaOf, boundsOf, contains, distanceToBounds, distanceToLines, lonLat, perimeterOf, separateTouchingRings, withinDistance } from "./geometry.js";
 import { readRaster, readReferences, sources } from "./dataset.js";
 import { decodeGeometry, openReadOnly } from "./geopackage.js";
@@ -408,7 +409,7 @@ export async function analyze(dataset: DatasetInfo, progress: (step: Step) => vo
   const validation = readReferences(dataset.path, split).map(point => checkReference(point, sites));
   progress("Saving results");
   return {
-    id: randomUUID(), datasetKey: dataset.key, createdAt: new Date().toISOString(),
+    id: randomUUID(), method: METHOD_VERSION, datasetKey: dataset.key, createdAt: new Date().toISOString(),
     sites, validation, minimumAreaM2: minimumArea,
     seasonal: seasonal && mode !== "off" ? { mode, file: seasonal.path, excludedPixels: seasonalExcluded,
       followupFile: followup?.path ?? null } : null,

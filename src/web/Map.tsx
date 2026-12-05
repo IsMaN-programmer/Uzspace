@@ -56,8 +56,10 @@ export function MapSurface({ dataset, ready, run, selected, focus, layers, onSel
     const scale = minimumScale * next.zoom;
     const halfWidth = Math.min(grid.width / 2, size.width / (2 * scale));
     const halfHeight = Math.min(grid.height / 2, size.height / (2 * scale));
-    return { zoom: next.zoom, x: limit(next.x, halfWidth, grid.width - halfWidth),
-      y: limit(next.y, halfHeight, grid.height - halfHeight) };
+    // Once zoomed in, the view may pan up to half a screen past the image edge, so a site on the edge can be centred.
+    const keep = 1 - limit(next.zoom - 1, 0, 1);
+    return { zoom: next.zoom, x: limit(next.x, halfWidth * keep, grid.width - halfWidth * keep),
+      y: limit(next.y, halfHeight * keep, grid.height - halfHeight * keep) };
   }
 
   const visibleCamera = keepInFrame(camera);
@@ -155,7 +157,7 @@ export function MapSurface({ dataset, ready, run, selected, focus, layers, onSel
   }
 
   function moveSplit(event: PointerEvent<HTMLElement>) {
-    setSplit(limit(positionInFrame(event)[0] / size.width * 100, 5, 95));
+    setSplit(limit(positionInFrame(event)[0] / size.width * 100, 0, 100));
   }
 
   function changeZoom(factor: number, offset: Position = [0, 0]) {
@@ -190,13 +192,16 @@ export function MapSurface({ dataset, ready, run, selected, focus, layers, onSel
     imageRendering: scale >= 2 ? "pixelated" as const : "auto" as const };
   // With hotspots, the site tag moves to the top edge of the site so it never covers a numbered marker.
   const hotspots = selected && !focus?.reference ? selected.hotspots ?? [] : [];
+  // The divider can reach both edges; its handle stays fully inside the map.
+  const splitX = split / 100 * size.width;
+  const handleNudge = Math.max(0, 17 - splitX) - Math.max(0, splitX - (size.width - 17));
   const tag = selected && !focus?.reference
     ? toScreen(hotspots.length ? [selected.projectedPoint[0], selected.bounds[3]] : selected.projectedPoint) : null;
   const scaleWidth = [50, 100, 200, 500, 1000, 2000, 5000, 10000].filter(m => m * scale / grid.pixel <= 112).at(-1) ?? 20;
   const scaleText = scaleWidth >= 1000 ? number(scaleWidth / 1000) + " km" : scaleWidth + " m";
   const keySplit = (event: KeyboardEvent) => {
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-      event.preventDefault(); setSplit(old => limit(old + (event.key === "ArrowRight" ? 2 : -2), 5, 95));
+      event.preventDefault(); setSplit(old => limit(old + (event.key === "ArrowRight" ? 2 : -2), 0, 100));
     }
   };
 
@@ -226,23 +231,26 @@ export function MapSurface({ dataset, ready, run, selected, focus, layers, onSel
         {layers.buildings && <img alt="" draggable={false} src={previewUrl(dataset, "buildings")} />}
       </div>
       <canvas ref={overlay} aria-hidden="true" />
-      <span className="map-date left">{mode === "After" ? "After · " + date(dataset.afterDate) : "Before · " + date(dataset.beforeDate)}</span>
-      {mode === "Compare" && <span className="map-date right">After · {date(dataset.afterDate)}</span>}
+      {(mode !== "Compare" || split > 2) &&
+        <span className="map-date left">{mode === "After" ? "After · " + date(dataset.afterDate) : "Before · " + date(dataset.beforeDate)}</span>}
+      {mode === "Compare" && split < 98 && <span className="map-date right">After · {date(dataset.afterDate)}</span>}
       <div className="segments" data-controls>
         {(["Before","Compare","After"] as const).map(value => <button key={value} aria-pressed={mode === value}
           className={mode === value ? "on" : ""} onClick={() => setMode(value)}>{value}</button>)}
       </div>
       {mode === "Compare" && <div className="swipe-line" style={{ left: split + "%" }} data-controls>
-        <button className="swipe-handle" role="slider" aria-label="Before and after divider" aria-valuemin={5} aria-valuemax={95}
-          aria-valuenow={Math.round(split)} onKeyDown={keySplit} onPointerDown={event => {
+        <button className="swipe-handle" role="slider" aria-label="Before and after divider" aria-valuemin={0} aria-valuemax={100}
+          aria-valuenow={Math.round(split)} style={{ transform: "translate(calc(-50% + " + handleNudge + "px), -50%)" }}
+          onKeyDown={keySplit} onPointerDown={event => {
             splitDrag.current = true; event.currentTarget.setPointerCapture(event.pointerId); moveSplit(event);
           }} onPointerMove={event => { if (splitDrag.current) moveSplit(event); }}
           onPointerUp={() => { splitDrag.current = false; }} onPointerCancel={() => { splitDrag.current = false; }}>
           <Icon name="swipe" />
         </button>
       </div>}
-      {tag && tag[0] > 0 && tag[0] < size.width - 15 && tag[1] > 40 && tag[1] < size.height - 20 &&
-        <span className="map-pin" style={{ left: tag[0], top: tag[1] }}>{selected?.id}</span>}
+      {tag && tag[0] >= 0 && tag[0] <= size.width && tag[1] >= 0 && tag[1] <= size.height &&
+        <span className={"map-pin" + (tag[0] > size.width - 100 ? " flip-x" : "") + (tag[1] < 72 ? " flip-y" : "")}
+          style={{ left: tag[0], top: tag[1] }}>{selected?.id}</span>}
       {hotspots.map(h => {
         const [x, y] = toScreen(h.projected);
         return x > 0 && y > 0 && x < size.width && y < size.height &&
