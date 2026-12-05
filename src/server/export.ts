@@ -3,6 +3,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { approvalText, type DatasetInfo, type Run } from "../shared/model.js";
 import { sources } from "./dataset.js";
 import { writeCandidates } from "./geopackage.js";
+import { writeFieldPack } from "./fieldpack.js";
 import { lonLat } from "./geometry.js";
 
 function csv(rows: (string | number)[][]) {
@@ -100,6 +101,8 @@ export async function exportRun(directory: string, dataset: DatasetInfo, run: Ru
       ...(approvalsCsv ? [writeFile(join(stage, "approval_matching_SYNTHETIC.csv"), approvalsCsv, "utf8")] : []),
     ]);
     writeCandidates(join(stage, "candidate_sites.gpkg"), join(dataset.path, sources.boundary), run.sites);
+    // Field inspection pack for the top of the queue (GPX, GeoJSON form, printable checklist).
+    await writeFieldPack(join(stage, "field_pack"), dataset, run);
     if (await stat(output).then(() => true).catch(error => {
       if (error.code === "ENOENT") return false;
       throw error;

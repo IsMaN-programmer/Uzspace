@@ -71,7 +71,9 @@ test("every alert has status requires_review", () => {
 });
 
 test("no output uses the words illegal or unpermitted", () => {
-  for (const f of readdirSync(OUT).filter(f => /\.(csv|geojson)$/.test(f))) {
+  const files = readdirSync(OUT, { recursive: true }).map(String).filter(f => /\.(csv|geojson|gpx|html)$/.test(f));
+  assert.ok(files.length >= 5);
+  for (const f of files) {
     const hit = readFileSync(join(OUT, f), "utf8").match(/illegal|unpermitted|un-permitted|unauthori[sz]ed/i);
     assert.equal(hit, null, `outputs/${f} contains "${hit?.[0]}"`);
   }
@@ -202,4 +204,24 @@ test("approval check uses SYNTHETIC records only and never changes the status", 
     assert.ok(["covered", "partial", "outside_period", "none"].includes(r.synthetic_match), r.site_id);
     assert.match(r.note, /SYNTHETIC/);
   }
+});
+
+test("field pack: top sites as GPX waypoints and a GeoJSON form, all requires_review", { skip: !existsSync(join(OUT, "field_pack")) }, () => {
+  const form = JSON.parse(readFileSync(join(OUT, "field_pack", "field_inspection.geojson"), "utf8"));
+  const gpx = readFileSync(join(OUT, "field_pack", "field_inspection.gpx"), "utf8");
+  const html = readFileSync(join(OUT, "field_pack", "field_checklist.html"), "utf8");
+  const points = form.features.map(f => f.properties);
+  const siteIds = [...new Set(points.filter(p => p.kind === "site").map(p => p.site_id))];
+  assert.ok(siteIds.length > 0);
+  const top = queue.rows.map(r => r).sort((a, b) => a.priority_rank - b.priority_rank).slice(0, siteIds.length).map(r => r.site_id);
+  assert.deepEqual([...siteIds].sort(), [...top].sort(), "the pack holds the top of the queue");
+  assert.equal((gpx.match(/<wpt /g) ?? []).length, points.length, "one GPX waypoint per form point");
+  for (const p of points) {
+    assert.equal(p.status, "requires_review");
+    assert.ok(sites.has(p.site_id));
+    for (const field of ["visited_utc", "observed", "gnss_service", "osnma_authenticated", "horizontal_accuracy_m", "inspection_notes"]) {
+      assert.ok(field in p, `form field ${field} missing`); assert.equal(p[field], null);
+    }
+  }
+  for (const id of siteIds) assert.ok(html.includes(`${id}</h2>`), `${id} missing from the checklist`);
 });

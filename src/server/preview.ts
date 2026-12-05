@@ -37,6 +37,24 @@ function renderRgb(values: Uint16Array, grid: Grid, kind: keyof typeof composite
   return PNG.sync.write(png, { colorType: 2 });
 }
 
+// A small crop (for printable field sheets): window [c0, c0 + width*step) x [r0, r0 + height*step), sampled every step pixels.
+export function renderCrop(values: Uint16Array, grid: Grid, kind: keyof typeof composites,
+    c0: number, r0: number, width: number, height: number, step = 1) {
+  const png = new PNG({ width, height });
+  const { bands: [r, g, b], lut } = composites[kind];
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const col = c0 + x * step, row = r0 + y * step, dst = (y * width + x) * 4;
+    const inside = col >= 0 && row >= 0 && col < grid.width && row < grid.height;
+    const offset = (row * grid.width + col) * 6;
+    const present = inside && values[offset] !== 65535;
+    png.data[dst] = present ? lut[values[offset + r]] : 238;
+    png.data[dst + 1] = present ? lut[values[offset + g]] : 241;
+    png.data[dst + 2] = present ? lut[values[offset + b]] : 248;
+    png.data[dst + 3] = 255;
+  }
+  return PNG.sync.write(png, { colorType: 2 });
+}
+
 function paintLines(png: PNG, grid: Grid, lines: Ring[], color: [number, number, number, number]) {
   function paint(x: number, y: number) {
     if (x >= 0 && x < png.width && y >= 0 && y < png.height) {

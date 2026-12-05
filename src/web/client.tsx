@@ -158,6 +158,7 @@ const files = [
   ["review_hotspots.csv", "Where to start inside large sites (10 ha or more)"],
   ["approval_matching_SYNTHETIC.csv", "Optional demo: check against SYNTHETIC approval records (not real)"],
   ["candidate_sites.gpkg", "Candidate polygons in EPSG:32642"],
+  ["field_pack/", "Field inspection pack for the top 50 sites: GPX waypoints, GeoJSON form, printable checklist"],
 ];
 
 function ExportView({ run }: { run: Run }) {

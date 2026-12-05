@@ -32,6 +32,7 @@ All files are in `outputs/` and share the same `site_id`s.
 | `approval_matching_SYNTHETIC.csv` | **Optional demo with SYNTHETIC records, not real.** One row per site: `site_id, priority_rank, data_label (SYNTHETIC), synthetic_match, synthetic_overlap_share, synthetic_record_ids, note, status`. Never changes status, rank or any metric (see section 8) |
 | `review_queue.geojson` | Same queue with polygons, WGS 84 |
 | `candidate_sites.gpkg` | All site polygons, EPSG:32642, with `site_id, area_m2, priority_rank, status, priority_reason, evidence_note, change_type, confidence, sensors_used, priority_score` |
+| `field_pack/` | Field inspection pack for the top 50 sites: `field_inspection.gpx`, `field_inspection.geojson` (with empty inspection fields), printable `field_checklist.html` (section 9) |
 | `validation_results.csv` | One row per validation point: `point_id, suggested_label, model_output, category`, then `site_id, site_rank, distance_to_nearest_site_m, stratum` |
 
 `lat`/`lon` is a representative point strictly inside each polygon (at least 1 m from any edge); hotspot points are pixel centres inside their site (at least 5 m from any edge). All polygons are valid OGC geometries.
@@ -63,10 +64,10 @@ Requirements: Node.js 22.13 or later (Windows, macOS or Linux).
 `node dist/server/cli.js development data/new-tashkent` prints the 8 development points with their site and seasonal metrics.
 
 ### Automated checks
-`npm test` (after `npm run build`) runs 16 checks without the data pack; GitHub Actions runs them, plus the geometry check, on every push (`.github/workflows/checks.yml`):
+`npm test` (after `npm run build`) runs 17 checks without the data pack; GitHub Actions runs them, plus the geometry check, on every push (`.github/workflows/checks.yml`):
 - **Brief rules:** every alert is `requires_review`; no output, UI text or generated reason contains "illegal" or "unpermitted"; no column identifies people or owners; the approval check uses SYNTHETIC records only and never changes the status.
 - **Templates:** `review_queue.csv` starts with the template columns in order; `summary_metrics.csv` starts with the template rows in order.
-- **Consistency:** unique site IDs and ranks 1..N; MMU 1,000 m²; points inside the pilot area; total area = sum of site areas; the 5 diagnostic counts match `validation_results.csv` (26 points, categories consistent with labels, flagged means within 10 m of its site); the GeoJSON and GeoPackage hold the same sites; each GeoPackage polygon's area matches `area_m2`; hotspots only in sites of 10 ha or more.
+- **Consistency:** unique site IDs and ranks 1..N; MMU 1,000 m²; points inside the pilot area; total area = sum of site areas; the 5 diagnostic counts match `validation_results.csv` (26 points, categories consistent with labels, flagged means within 10 m of its site); the GeoJSON and GeoPackage hold the same sites; each GeoPackage polygon's area matches `area_m2`; hotspots only in sites of 10 ha or more; the field pack holds the top of the queue, one GPX waypoint per form point, all `requires_review`.
 - **Code:** polygon area and ring separation, hotspot grouping.
 - **Geometry** (`python tests/check_geometry.py`, needs shapely and pyproj): every polygon is valid OGC geometry and every queue point is strictly inside its polygon.
 
@@ -186,6 +187,14 @@ The data pack has no approval records, so this is a **workflow demonstration wit
   - `none`: no record (5,567 sites)
 - **Guardrails:** the result is context for the officer and nothing else. It never changes `status` (always `requires_review`), the rank, the score or any submission metric, and "no matching record" is never shown or exported as unpermitted. In the app it is a layer that is off by default (with a "SYNTHETIC … not real records" banner), a dashed "Approval check · SYNTHETIC demo" box in the site panel, and a queue filter. With real records, the same check would read an official file in place of the synthetic one.
 
+### 9. Field inspection pack (optional extension)
+`outputs/field_pack/` turns the top 50 sites of the queue into material an officer can take on a site visit (set `LANDWATCH_FIELD_TOP` for another number). The app writes the same pack with every export.
+- `field_inspection.gpx`: one waypoint per site point and per review hotspot (55 in the committed outputs), for any GNSS receiver or phone.
+- `field_inspection.geojson`: the same points with empty inspection fields (`visited_utc`, `observed`, `gnss_service`, `osnma_authenticated`, `horizontal_accuracy_m`, `photo_refs`, `inspection_notes`), ready for QField, QGIS or Mergin Maps.
+- `field_checklist.html`: a printable sheet (about 25 A4 pages) with before/after images, the outline and numbered hotspots, the coordinates, the priority reason and a paper form for each site.
+
+The brief recommends Galileo for inspection evidence in Uzbekistan: Galileo High Accuracy Service (under 20 cm, via E6-B or NTRIP) and Galileo OSNMA (authenticated position and time); EGNOS does not cover Uzbekistan. The form records which service the receiver used and whether OSNMA authenticated the fix; LandWatch does not verify OSNMA itself. Every point keeps `status = requires_review`, the sheets carry the same guardrail text as the app, and the form asks for physical observations only (no names, owners or people).
+
 ## Parameters and how they were chosen
 
 No threshold, MMU or weight was set using the 26 validation points.
@@ -275,7 +284,7 @@ The false patches were mostly villages (radar varies over existing roofs and tre
 
   Detection counts are unchanged except for removed water sites. A "structure" detection gate, designed after reviewing the validation misses, was tested and **rejected** because it added about 1,800 noisy sites and 2 false positives. It survives only as a ranking attribute and changes no validation count.
 - **v2.1:** threshold sensitivity analysis (`scripts/sensitivity.py`, `docs/sensitivity.csv`). Sentinel-1 per-track VV/VH change (Copernicus Data Space, openEO) as ranking and confidence evidence; `sensors_used = S2+S1`; radar values in reasons, evidence notes and the app. Detection and the 26-point counts are unchanged. The first Sentinel-1 attempt, mixing tracks in one composite, was replaced by the per-track change. The pre-radar version is tagged `v2-before-s1`.
-- **v2.2 (this version):** review hotspots inside sites of 10 ha or more (`src/server/hotspots.ts`, `outputs/review_hotspots.csv`, `hotspot_count`, "Inspect first" in evidence notes, numbered markers and an "Inspect first" list in the app). App fixes: the before/after divider reaches both edges, sites on the image edge can be centred, the site tag stays inside the map, and a run saved by an older method version is not reopened. Optional approval-check demo with SYNTHETIC records (`src/server/approvals.ts`, `scripts/make_synthetic_approvals.py`, `outputs/approval_matching_SYNTHETIC.csv`, app layer, panel and queue filter). Review queue pagination (first/last, page box, rows per page). Radar-led detection of buildings on bare ground tested and rejected (see Validation). Automated checks (`npm test`, `tests/check_geometry.py`, GitHub Actions). Detection, polygons, ranks and the 26-point counts are unchanged.
+- **v2.2 (this version):** review hotspots inside sites of 10 ha or more (`src/server/hotspots.ts`, `outputs/review_hotspots.csv`, `hotspot_count`, "Inspect first" in evidence notes, numbered markers and an "Inspect first" list in the app). App fixes: the before/after divider reaches both edges, sites on the image edge can be centred, the site tag stays inside the map, and a run saved by an older method version is not reopened. Optional approval-check demo with SYNTHETIC records (`src/server/approvals.ts`, `scripts/make_synthetic_approvals.py`, `outputs/approval_matching_SYNTHETIC.csv`, app layer, panel and queue filter). Review queue pagination (first/last, page box, rows per page). Radar-led detection of buildings on bare ground tested and rejected (see Validation). Automated checks (`npm test`, `tests/check_geometry.py`, GitHub Actions). Field inspection pack (`src/server/fieldpack.ts`, `outputs/field_pack/`). Detection, polygons, ranks and the 26-point counts are unchanged.
 
 ## AI disclosure
 - Claude (Anthropic, via claude.ai) was used to review the solution against the brief, to inspect imagery and outputs, to design and write the v2 code changes (ranking, seasonal layers, explanations, previews, geometry fixes), and to draft this README.
@@ -289,7 +298,7 @@ The false patches were mostly villages (radar varies over existing roofs and tre
 
 ## Repository layout
 ```
-src/server/   analysis.ts (detection, scoring), explain.ts (reasons, labels), hotspots.ts, approvals.ts (SYNTHETIC demo), seasonal.ts, export.ts, preview.ts, geometry.ts
+src/server/   analysis.ts (detection, scoring), explain.ts (reasons, labels), hotspots.ts, approvals.ts (SYNTHETIC demo), fieldpack.ts, seasonal.ts, export.ts, preview.ts, geometry.ts
 src/web/      React UI (map, queue, validation, export)
 src/electron/ desktop shell
 scripts/      fetch_seasonal_ndvi.py (seasonal layers), fetch_s1_backscatter.py (radar layer), sensitivity.py, make_synthetic_approvals.py, radar_bare_ground_experiment.py, requirements.txt
