@@ -62,6 +62,14 @@ Requirements: Node.js 22.13 or later (Windows, macOS or Linux).
 
 `node dist/server/cli.js development data/new-tashkent` prints the 8 development points with their site and seasonal metrics.
 
+### Automated checks
+`npm test` (after `npm run build`) runs 16 checks without the data pack; GitHub Actions runs them, plus the geometry check, on every push (`.github/workflows/checks.yml`):
+- **Brief rules:** every alert is `requires_review`; no output, UI text or generated reason contains "illegal" or "unpermitted"; no column identifies people or owners; the approval check uses SYNTHETIC records only and never changes the status.
+- **Templates:** `review_queue.csv` starts with the template columns in order; `summary_metrics.csv` starts with the template rows in order.
+- **Consistency:** unique site IDs and ranks 1..N; MMU 1,000 m²; points inside the pilot area; total area = sum of site areas; the 5 diagnostic counts match `validation_results.csv` (26 points, categories consistent with labels, flagged means within 10 m of its site); the GeoJSON and GeoPackage hold the same sites; each GeoPackage polygon's area matches `area_m2`; hotspots only in sites of 10 ha or more.
+- **Code:** polygon area and ring separation, hotspot grouping.
+- **Geometry** (`python tests/check_geometry.py`, needs shapely and pyproj): every polygon is valid OGC geometry and every queue point is strictly inside its polygon.
+
 ## Desktop app
 
 **Windows installer:** download `LandWatch-Setup-1.0.2-x64.exe` from this repository's [Releases](../../releases) page. **From source:** `npm ci && npm run build && npm start`. On first launch the app builds full-resolution previews (about 10 seconds).
@@ -267,7 +275,7 @@ The false patches were mostly villages (radar varies over existing roofs and tre
 
   Detection counts are unchanged except for removed water sites. A "structure" detection gate, designed after reviewing the validation misses, was tested and **rejected** because it added about 1,800 noisy sites and 2 false positives. It survives only as a ranking attribute and changes no validation count.
 - **v2.1:** threshold sensitivity analysis (`scripts/sensitivity.py`, `docs/sensitivity.csv`). Sentinel-1 per-track VV/VH change (Copernicus Data Space, openEO) as ranking and confidence evidence; `sensors_used = S2+S1`; radar values in reasons, evidence notes and the app. Detection and the 26-point counts are unchanged. The first Sentinel-1 attempt, mixing tracks in one composite, was replaced by the per-track change. The pre-radar version is tagged `v2-before-s1`.
-- **v2.2 (this version):** review hotspots inside sites of 10 ha or more (`src/server/hotspots.ts`, `outputs/review_hotspots.csv`, `hotspot_count`, "Inspect first" in evidence notes, numbered markers and an "Inspect first" list in the app). App fixes: the before/after divider reaches both edges, sites on the image edge can be centred, the site tag stays inside the map, and a run saved by an older method version is not reopened. Optional approval-check demo with SYNTHETIC records (`src/server/approvals.ts`, `scripts/make_synthetic_approvals.py`, `outputs/approval_matching_SYNTHETIC.csv`, app layer, panel and queue filter). Review queue pagination (first/last, page box, rows per page). Radar-led detection of buildings on bare ground tested and rejected (see Validation). Detection, polygons, ranks and the 26-point counts are unchanged.
+- **v2.2 (this version):** review hotspots inside sites of 10 ha or more (`src/server/hotspots.ts`, `outputs/review_hotspots.csv`, `hotspot_count`, "Inspect first" in evidence notes, numbered markers and an "Inspect first" list in the app). App fixes: the before/after divider reaches both edges, sites on the image edge can be centred, the site tag stays inside the map, and a run saved by an older method version is not reopened. Optional approval-check demo with SYNTHETIC records (`src/server/approvals.ts`, `scripts/make_synthetic_approvals.py`, `outputs/approval_matching_SYNTHETIC.csv`, app layer, panel and queue filter). Review queue pagination (first/last, page box, rows per page). Radar-led detection of buildings on bare ground tested and rejected (see Validation). Automated checks (`npm test`, `tests/check_geometry.py`, GitHub Actions). Detection, polygons, ranks and the 26-point counts are unchanged.
 
 ## AI disclosure
 - Claude (Anthropic, via claude.ai) was used to review the solution against the brief, to inspect imagery and outputs, to design and write the v2 code changes (ranking, seasonal layers, explanations, previews, geometry fixes), and to draft this README.
@@ -288,4 +296,6 @@ scripts/      fetch_seasonal_ndvi.py (seasonal layers), fetch_s1_backscatter.py 
 docs/         sensitivity.csv, radar_experiment.csv and its two contact sheets
 layers/       seasonal NDVI and Sentinel-1 change layers (derived), SYNTHETIC approval records (demo), all committed
 outputs/      submission files
+tests/        automated checks (npm test, check_geometry.py)
+.github/      CI workflow
 ```

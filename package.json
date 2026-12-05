@@ -12,6 +12,7 @@
     "build": "npm run generate && tsc -p tsconfig.node.json && tsc -p tsconfig.web.json && vite build",
     "start": "electron .",
     "analyze": "node dist/server/cli.js",
+    "test": "node --test \"tests/*.test.mjs\"",
     "outputs": "node -e \"require('fs').rmSync('outputs',{recursive:true,force:true})\" && node dist/server/cli.js analyze data/new-tashkent outputs",
     "package:win": "npm run build && node dist/server/cli.js preview data/new-tashkent .pack-preview && electron-builder --win nsis --x64 --publish never"
   },

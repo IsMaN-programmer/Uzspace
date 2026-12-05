@@ -28,13 +28,13 @@ export async function exportRun(directory: string, dataset: DatasetInfo, run: Ru
         (run.radarFile ? "; Sentinel-1 VV change used as ranking evidence" : "")],
       ["candidate_change_total_area_m2", run.areaM2, "m2", "Computed in EPSG:32642"],
       ["candidate_change_total_area_ha", (run.areaM2 / 10000).toFixed(4), "ha", "Total area divided by 10000"],
-      ["review_hotspots_count", run.sites.reduce((n, site) => n + (site.hotspots?.length ?? 0), 0), "count",
-        "Where to start inside sites of 10 ha or more (up to 5 per site; review_hotspots.csv); guidance only, polygons unchanged"],
       ["diag_supported_detections", count("Supported detection"), "count", "Reference construction_change / flagged"],
       ["diag_false_positives", count("False positive"), "count", "Reference unchanged / flagged"],
       ["diag_missed_changes", count("Missed change"), "count", "Reference construction_change / not flagged"],
       ["diag_correctly_unchanged", count("Correctly unchanged"), "count", "Reference unchanged / not flagged"],
       ["diag_uncertain_cases", count("Uncertain case"), "count", "Reference uncertain"],
+      ["review_hotspots_count", run.sites.reduce((n, site) => n + (site.hotspots?.length ?? 0), 0), "count",
+        "Where to start inside sites of 10 ha or more (up to 5 per site; review_hotspots.csv); guidance only, polygons unchanged"],
     ]);
     // Required columns first (point_id, suggested_label, model_output, category), then per-point detail.
     const validation = csv([
