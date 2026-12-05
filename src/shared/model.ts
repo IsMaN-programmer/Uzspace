@@ -33,6 +33,22 @@ export type DatasetInfo = {
   path: string;
 };
 
+export type SiteMetrics = {
+  ndvi2023: number;
+  ndvi2025: number;
+  dVis: number;
+  bsi2025: number;
+  structureShare: number;
+  roadDistanceM: number;
+  roadClass: string | null;
+  sizeTerm: number;
+  structTerm: number;
+  brightTerm: number;
+  roadTerm: number;
+  agriPenalty: number;
+  score: number;
+};
+
 export type Candidate = {
   id: string;
   rank: number;
@@ -44,6 +60,7 @@ export type Candidate = {
   priorityReason: string;
   evidence: string;
   status: "requires_review";
+  metrics: SiteMetrics;
 };
 
 export type Reference = {

@@ -63,3 +63,28 @@ export function withinDistance(point: Position, geometry: MultiPolygon, meters: 
   }
   return false;
 }
+
+// Cheap lower bound used to skip the full segment scan for roads whose bounding box
+// is already farther than the closest match found so far.
+export function distanceToBounds(point: Position, bounds: Bounds): number {
+  const [x, y] = point;
+  const [left, bottom, right, top] = bounds;
+  const dx = Math.max(left - x, 0, x - right);
+  const dy = Math.max(bottom - y, 0, y - top);
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+export function distanceToLines(point: Position, lines: Ring[]): number {
+  const [x, y] = point;
+  let best = Infinity;
+  for (const ring of lines) for (let i = 1; i < ring.length; i++) {
+    const [ax, ay] = ring[i - 1];
+    const [bx, by] = ring[i];
+    const dx = bx - ax, dy = by - ay;
+    const lengthSquared = dx * dx + dy * dy;
+    const t = lengthSquared ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / lengthSquared)) : 0;
+    const distance = Math.hypot(x - ax - t * dx, y - ay - t * dy);
+    if (distance < best) best = distance;
+  }
+  return best;
+}

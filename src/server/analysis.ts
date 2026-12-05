@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import clipping from "polygon-clipping";
 import { matchDistance, minimumArea, type Candidate, type DatasetInfo, type Grid, type MultiPolygon,
-  type Position, type Reference, type Run, type Step, type Validation } from "../shared/model.js";
-import { areaOf, boundsOf, contains, lonLat, withinDistance } from "./geometry.js";
+  type Position, type Reference, type Ring, type Run, type Step, type Validation } from "../shared/model.js";
+import { areaOf, boundsOf, contains, distanceToBounds, distanceToLines, lonLat, withinDistance } from "./geometry.js";
 import { readRaster, readReferences, sources } from "./dataset.js";
+import { decodeGeometry, openReadOnly } from "./geopackage.js";
 
 function ratio(left: number, right: number) {
   return (left - right) / (left + right || 1);
@@ -18,24 +19,45 @@ function brightness(data: Uint16Array, i: number) {
   return (data[i] + data[i + 1] + data[i + 2] + data[i + 4]) / 40000;
 }
 
+// Mean of the three visible bands (B02, B03, B04) as 0-1 reflectance (the raster
+// stores reflectance * 10000).
+function visible(data: Uint16Array, i: number) {
+  return (data[i] + data[i + 1] + data[i + 2]) / 30000;
+}
+
+// Bare Soil Index: ((B11+B04)-(B08+B02)) / ((B11+B04)+(B08+B02)).
+function bsi(data: Uint16Array, i: number) {
+  return ratio(data[i + 4] + data[i + 2], data[i + 3] + data[i]);
+}
+
 function world(grid: Grid, column: number, row: number): Position {
   return [grid.west + column * grid.pixel, grid.north - row * grid.pixel];
+}
+
+function clamp(value: number, low: number, high: number) {
+  return Math.min(high, Math.max(low, value));
 }
 
 function signals(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, dataset: DatasetInfo) {
   const grid = dataset.grid;
   const size = grid.width * grid.height;
-  const strength = new Float32Array(size);
   const levels = new Uint8Array(size);
   const mask = new Uint8Array(size);
+  const structureFired = new Uint8Array(size);
 
   for (let p = 0; p < size; p++) {
     if (!quality(qa[p]) || !quality(qb[p])) continue;
     const i = p * 6;
     if (a[i] === 65535 || b[i] === 65535 || a[i + 3] === 65535 || b[i + 3] === 65535 ||
         a[i + 4] === 65535 || b[i + 4] === 65535) continue;
-    const oldVegetation = ratio(a[i + 3], a[i + 2]);
+
     const vegetation = ratio(b[i + 3], b[i + 2]);
+    // Water mask (NDVI_2025 < 0, or MNDWI_2025 = (B03-B11)/(B03+B11) > 0): excludes
+    // vegetation-to-water flips such as ponds, which are not construction changes.
+    const mndwi = ratio(b[i + 1], b[i + 4]);
+    if (vegetation < 0 || mndwi > 0) continue;
+
+    const oldVegetation = ratio(a[i + 3], a[i + 2]);
     const vegetationLoss = oldVegetation - vegetation;
     const swirShift = Math.abs(ratio(b[i + 4], b[i + 3]) - ratio(a[i + 4], a[i + 3]));
     const bright = brightness(b, i);
@@ -48,11 +70,20 @@ function signals(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array,
     const weak = vegetation <= 0.58 && brightening >= 0.011 &&
       (vegetationLoss >= 0.13 && swirShift >= 0.045 ||
        vegetation <= 0.30 && bright >= 0.155 && swirShift >= 0.065);
-    if (!clearing && !hardSurface && !weak) continue;
+
+    // Structure gate (dev points, 3x3 means): DEV-01 building dVis 0.033, BSI -0.058;
+    // unchanged DEV-05/06/07 have dVis 0.006/0.013/0.000. Ploughed fields show BSI
+    // 0.11-0.23, so the BSI test keeps harvested/ploughed cropland out of this gate,
+    // catching new buildings that brighten visibly but barely move NDBI.
+    const dVis = visible(b, i) - visible(a, i);
+    const bsi2025 = bsi(b, i);
+    const structure = dVis >= 0.025 && bsi2025 < 0.08 && vegetation <= 0.55;
+
+    if (!clearing && !hardSurface && !weak && !structure) continue;
     const c = p % grid.width, r = (p - c) / grid.width;
     if (!contains(world(grid, c + 0.5, r + 0.5), dataset.boundary)) continue;
-    levels[p] = clearing || hardSurface ? 2 : 1;
-    strength[p] = Math.min(1.5, Math.max(0, vegetationLoss)) * 1.7 + swirShift * 1.8 + brightening * 4;
+    levels[p] = clearing || hardSurface || structure ? 2 : 1;
+    if (structure) structureFired[p] = 1;
   }
 
   // Select local clusters supported by neighbouring strong pixels.
@@ -67,7 +98,39 @@ function signals(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array,
     }
     mask[p] = support >= (levels[p] === 2 ? 4 : 6) ? 1 : 0;
   }
-  return { mask, strength };
+  return { mask, structureFired };
+}
+
+type Road = { highway: string; bounds: [number, number, number, number]; lines: Ring[] };
+
+// Trunk/primary/secondary roads only, matching the instructed road-context classes.
+function loadRoads(path: string): Road[] {
+  const db = openReadOnly(join(path, sources.roads));
+  try {
+    const rows = db.prepare(
+      "SELECT geom, highway FROM osm_roads WHERE highway IN ('trunk','trunk_link','primary','secondary')"
+    ).all();
+    return rows.map(row => {
+      if (!(row.geom instanceof Uint8Array)) throw new Error("Invalid osm_roads geometry.");
+      const shape = decodeGeometry(row.geom);
+      if (shape.type !== "lines") throw new Error("Expected line geometry for osm_roads.");
+      return { highway: String(row.highway), bounds: boundsOf(shape.lines.map(line => [line])), lines: shape.lines };
+    });
+  } finally {
+    db.close();
+  }
+}
+
+// Nearest trunk/primary/secondary road, bounding-box prefiltered to stay fast.
+function nearestRoad(point: Position, roads: Road[]) {
+  let distance = Infinity;
+  let highway: string | null = null;
+  for (const road of roads) {
+    if (distanceToBounds(point, road.bounds) >= distance) continue;
+    const candidate = distanceToLines(point, road.lines);
+    if (candidate < distance) { distance = candidate; highway = road.highway; }
+  }
+  return { distance, highway };
 }
 
 function componentGeometry(cells: Int32Array, grid: Grid, boundary: MultiPolygon): MultiPolygon {
@@ -99,17 +162,17 @@ function signed(number: number) {
   return (number >= 0 ? "+" : "−") + Math.abs(number).toFixed(3);
 }
 
-function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, dataset: DatasetInfo, progress: (step: Step) => void): Candidate[] {
+function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, dataset: DatasetInfo, roads: Road[], progress: (step: Step) => void): Candidate[] {
   const grid = dataset.grid;
-  const { mask, strength } = signals(a, b, qa, qb, dataset);
+  const { mask, structureFired } = signals(a, b, qa, qb, dataset);
   progress("Grouping candidate sites");
   const queue = new Int32Array(mask.length);
   const patches: { site: Candidate; score: number }[] = [];
   for (let start = 0; start < mask.length; start++) {
     if (!mask[start]) continue;
     let tail = 0;
-    let sumC = 0, sumR = 0, evidence = 0;
-    let ndviChange = 0, ndbiChange = 0, brightnessChange = 0;
+    let sumC = 0, sumR = 0;
+    let ndvi23Sum = 0, ndvi25Sum = 0, ndbiChange = 0, brightnessChange = 0, dVisSum = 0, bsi25Sum = 0, structureCount = 0;
     const enqueue = (p: number) => {
       if (mask[p]) { mask[p] = 0; queue[tail++] = p; }
     };
@@ -118,10 +181,13 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
       const p = queue[next], c = p % grid.width, r = (p - c) / grid.width, i = p * 6;
       sumC += c + 0.5;
       sumR += r + 0.5;
-      evidence += strength[p];
-      ndviChange += ratio(b[i + 3], b[i + 2]) - ratio(a[i + 3], a[i + 2]);
+      ndvi23Sum += ratio(a[i + 3], a[i + 2]);
+      ndvi25Sum += ratio(b[i + 3], b[i + 2]);
       ndbiChange += ratio(b[i + 4], b[i + 3]) - ratio(a[i + 4], a[i + 3]);
       brightnessChange += brightness(b, i) - brightness(a, i);
+      dVisSum += visible(b, i) - visible(a, i);
+      bsi25Sum += bsi(b, i);
+      structureCount += structureFired[p];
       for (let row = Math.max(0, r - 1); row <= Math.min(grid.height - 1, r + 1); row++) {
         for (let col = Math.max(0, c - 1); col <= Math.min(grid.width - 1, c + 1); col++) enqueue(row * grid.width + col);
       }
@@ -141,17 +207,37 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
         if (distance < best && contains(point, polygons)) { best = distance; projectedPoint = point; }
       }
     }
-    const vegetation = ndviChange / tail, swir = ndbiChange / tail, bright = brightnessChange / tail;
+    const ndvi2023 = ndvi23Sum / tail, ndvi2025 = ndvi25Sum / tail;
+    const vegetation = ndvi2025 - ndvi2023, swir = ndbiChange / tail, bright = brightnessChange / tail;
+    const dVis = dVisSum / tail, bsi2025 = bsi25Sum / tail, structureShare = structureCount / tail;
     const reason = vegetation <= -0.12
       ? "Vegetation loss and surface brightening across a connected cluster."
       : "Brighter surface with a measurable shortwave-infrared change.";
     const explanation = "Mean changes across the polygon: NDVI " + signed(vegetation) + ", NDBI " +
       signed(swir) + ", brightness " + signed(bright) + ". Inspect the imagery for surface changes.";
-    const score = evidence / tail + Math.log10(Math.min(areaM2, 80000) / minimumArea) * 0.16;
+
+    const { distance: roadDistanceM, highway: roadClass } = nearestRoad(projectedPoint, roads);
+    // sizeTerm: 0 at 0.1 ha, 1 at 100 ha (log-scaled so a 5 ha and a 50 ha site aren't
+    // treated as linearly 10x apart).
+    const sizeTerm = clamp(Math.log10(areaM2 / 1000) / 3, 0, 1);
+    // structTerm: saturates once 30%+ of the site's pixels show direct structure evidence.
+    const structTerm = clamp(structureShare / 0.3, 0, 1);
+    // brightTerm: saturates at 0.10 mean visible-band reflectance increase.
+    const brightTerm = clamp(dVis / 0.10, 0, 1);
+    // roadTerm: full weight within 200 m of a trunk/primary/secondary road, linearly down to 0 at 2 km.
+    const roadTerm = clamp(1 - Math.max(0, roadDistanceM - 200) / 1800, 0, 1);
+    // agriPenalty: field-sized green -> bare-soil change with no structure evidence is
+    // most likely harvest or ploughing; large zones are exempt because the New Tashkent
+    // core itself is a green -> bare-soil change.
+    const agriPenalty = ndvi2023 >= 0.6 && ndvi2025 <= 0.3 && bsi2025 >= 0.10 && structureShare < 0.10 && areaM2 < 500_000 ? 1 : 0;
+    const score = 0.35 * structTerm + 0.25 * sizeTerm + 0.20 * brightTerm + 0.20 * roadTerm - 0.30 * agriPenalty;
+
     patches.push({ score, site: {
       id: "", rank: 0, status: "requires_review", areaM2: Math.round(areaM2 * 100) / 100,
       location: lonLat(projectedPoint), projectedPoint, polygons, bounds: boundsOf(polygons),
       priorityReason: reason, evidence: explanation,
+      metrics: { ndvi2023, ndvi2025, dVis, bsi2025, structureShare, roadDistanceM, roadClass,
+        sizeTerm, structTerm, brightTerm, roadTerm, agriPenalty, score },
     } });
   }
   return patches.sort((a, b) => b.score - a.score || b.site.areaM2 - a.site.areaM2)
@@ -182,7 +268,8 @@ export async function analyze(dataset: DatasetInfo, progress: (step: Step) => vo
     readRaster(join(dataset.path, sources.afterScl), 1, grid),
   ]);
   progress("Comparing images");
-  const sites = detect(a, b, qa, qb, dataset, progress);
+  const roads = loadRoads(dataset.path);
+  const sites = detect(a, b, qa, qb, dataset, roads, progress);
   progress("Checking reference points");
   const validation = readReferences(dataset.path, split).map(point => checkReference(point, sites));
   progress("Saving results");
