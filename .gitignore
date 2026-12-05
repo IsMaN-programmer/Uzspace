@@ -15,3 +15,8 @@ release/
 /data/
 __pycache__/
 .venv/
+s1_raw/
+s1_raw_desc/
+s1_raw_tracks/
+s1_share/
+s1_share.zip
