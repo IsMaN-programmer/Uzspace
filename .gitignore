@@ -4,10 +4,12 @@ node_modules/
 generated/
 dist/
 release/
-/outputs/
 .pack-data/
 .pack-preview/
 .tmp/
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+
+# Challenge data pack: download separately (see README), never commit
+/data/

@@ -1,8 +1,0 @@
-{
-"type": "FeatureCollection",
-"name": "pilot_boundary",
-"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
-"features": [
-{ "type": "Feature", "properties": { "pilot_name": "New Tashkent / Yangi Toshkent", "region": "Eastern Tashkent (Yukorichirchik & Urtachirchik), Uzbekistan", "period_1_date": "2023-08-17", "period_2_date": "2025-08-16", "area_ha": 52700.06 }, "geometry": { "type": "Polygon", "coordinates": [ [ [ 69.620026882073816, 41.15879222414253 ], [ 69.621932918654323, 41.360015350177278 ], [ 69.339905867994631, 41.361193914675084 ], [ 69.338864102031792, 41.15996252337586 ], [ 69.620026882073816, 41.15879222414253 ] ] ] } }
-]
-}

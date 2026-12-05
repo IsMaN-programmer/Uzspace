@@ -4,15 +4,24 @@ LandWatch is an offline Windows application for reviewing construction-related s
 
 ## Run on Windows
 
-Open `release/LandWatch-Setup-1.0.2-x64.exe` and follow the installer. Launch **LandWatch** from the Start menu or desktop shortcut. The installer includes Electron, the official paired scenes, and the supporting files.
+Download `LandWatch-Setup-1.0.2-x64.exe` from this repository's [Releases](../../releases) page and follow the installer. Launch **LandWatch** from the Start menu or desktop shortcut. The installer includes Electron, the official paired scenes, and the supporting files.
 
 On **Map**, drag the comparison divider to inspect the same ground in 2023 and 2025. Use the wheel or the zoom buttons to get closer, then drag the map to reach the edges of the pilot. **Run analysis** marks areas with changes worth checking. When the toolbar says **Analysis complete**, use **Review Queue** to pick a site and **Locate on map** to inspect it. **Validation** shows what happened at the 26 reference points. **Export all** creates a dated folder at the selected destination. Stored runs live in the local LandWatch user profile.
 
-The original Sentinel-2 images and the matching `_scl.tif` scene classification layers are in [data/new-tashkent/02_sentinel2](data/new-tashkent/02_sentinel2). The images are `s2_20230817_10m_6band.tif` and `s2_20250816_10m_6band.tif`. See the [original data pack README](data/new-tashkent/README.md) for the file inventory, provenance, and licensing. To load another copy in LandWatch, choose **Data → Select data folder** and select the unpacked folder containing both `01_aoi` and `02_sentinel2`.
+## Get the data pack
+
+The challenge data pack is not stored in this repository. Download `uzspace_ch2_new_tashkent_pack.zip` (~97 MB) from the Challenge 2 Local Data Pack folder: [Google Drive](PASTE_THE_OFFICIAL_LINK_HERE), also distributed via [hackathon.uzspace.uz](https://hackathon.uzspace.uz). Unzip it so that this path exists:
+
+```
+data/new-tashkent/01_aoi/pilot_boundary.gpkg
+data/new-tashkent/02_sentinel2/s2_20230817_10m_6band.tif
+```
+
+(Unzipping to `data/new-tashkent/uzspace_ch2_new_tashkent_pack/...` also works.) `data/` is git-ignored. To use a copy stored elsewhere, set `LANDWATCH_DATA_DIR` to the unpacked folder, or choose **Data → Select data folder** in the app. Pack contents, provenance and licences are described in the pack's own `README.md`.
 
 ## Develop and package
 
-Use Windows x64 with Node.js 24 or later. LandWatch reads the included `data/new-tashkent` pack when run from source. Set `LANDWATCH_DATA_DIR` to the path of another unpacked copy to override this location.
+Use Windows x64 with Node.js 24 or later. LandWatch reads the pack from `data/new-tashkent` (see above) when run from source. Set `LANDWATCH_DATA_DIR` to the path of another unpacked copy to override this location.
 
 ```powershell
 npm ci
@@ -26,10 +35,12 @@ The Windows packaging command generates previews and includes the data pack in t
 npm run package:win -- --config.electronDist=node_modules/electron/dist
 ```
 
-To generate the submission exports independently, use a new output directory:
+To regenerate the submission files in `outputs/` (runs on Windows, macOS and Linux with Node.js 22.13+; the folder is replaced on each run):
 
-```powershell
-npm run analyze -- analyze data/new-tashkent outputs
+```bash
+npm ci
+npm run build
+npm run outputs
 ```
 
 The export contains `summary_metrics.csv`, `validation_results.csv`, `review_queue.geojson` (WGS 84), and `candidate_sites.gpkg` (EPSG:32642). Both spatial exports share the same site IDs and include every candidate passing the filter.
