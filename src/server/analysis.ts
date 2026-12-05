@@ -52,11 +52,6 @@ function signals(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array,
         a[i + 4] === 65535 || b[i + 4] === 65535) continue;
 
     const vegetation = ratio(b[i + 3], b[i + 2]);
-    // Water mask (NDVI_2025 < 0, or MNDWI_2025 = (B03-B11)/(B03+B11) > 0): excludes
-    // vegetation-to-water flips such as ponds, which are not construction changes.
-    const mndwi = ratio(b[i + 1], b[i + 4]);
-    if (vegetation < 0 || mndwi > 0) continue;
-
     const oldVegetation = ratio(a[i + 3], a[i + 2]);
     const vegetationLoss = oldVegetation - vegetation;
     const swirShift = Math.abs(ratio(b[i + 4], b[i + 3]) - ratio(a[i + 4], a[i + 3]));
@@ -71,18 +66,18 @@ function signals(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array,
       (vegetationLoss >= 0.13 && swirShift >= 0.045 ||
        vegetation <= 0.30 && bright >= 0.155 && swirShift >= 0.065);
 
-    // Structure gate (dev points, 3x3 means): DEV-01 building dVis 0.033, BSI -0.058;
-    // unchanged DEV-05/06/07 have dVis 0.006/0.013/0.000. Ploughed fields show BSI
-    // 0.11-0.23, so the BSI test keeps harvested/ploughed cropland out of this gate,
-    // catching new buildings that brighten visibly but barely move NDBI.
+    // Structure ATTRIBUTE, used for ranking only (never adds pixels to the mask).
+    // Dev points, 3x3 means: DEV-01 building dVis 0.033, BSI -0.058; unchanged DEV-05/06/07
+    // dVis 0.006/0.013/0.000. Used as a detection gate it added ~1,800 noisy sites, because
+    // dry bright stubble fields can also reach BSI < 0.08, so it stays a soft ranking signal.
     const dVis = visible(b, i) - visible(a, i);
     const bsi2025 = bsi(b, i);
     const structure = dVis >= 0.025 && bsi2025 < 0.08 && vegetation <= 0.55;
 
-    if (!clearing && !hardSurface && !weak && !structure) continue;
+    if (!clearing && !hardSurface && !weak) continue;
     const c = p % grid.width, r = (p - c) / grid.width;
     if (!contains(world(grid, c + 0.5, r + 0.5), dataset.boundary)) continue;
-    levels[p] = clearing || hardSurface || structure ? 2 : 1;
+    levels[p] = clearing || hardSurface ? 2 : 1;
     if (structure) structureFired[p] = 1;
   }
 
@@ -208,6 +203,10 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
       }
     }
     const ndvi2023 = ndvi23Sum / tail, ndvi2025 = ndvi25Sum / tail;
+    // Site-level water filter: a mean 2025 NDVI below 0 means the site is now open water
+    // (pond, canal, flooded pit), not land change. Applied per site rather than per pixel
+    // because a pixel mask also removed wet pixels inside dev earthworks site DEV-04.
+    if (ndvi2025 < 0) continue;
     const vegetation = ndvi2025 - ndvi2023, swir = ndbiChange / tail, bright = brightnessChange / tail;
     const dVis = dVisSum / tail, bsi2025 = bsi25Sum / tail, structureShare = structureCount / tail;
     const reason = vegetation <= -0.12
