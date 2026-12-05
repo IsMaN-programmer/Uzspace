@@ -1,5 +1,7 @@
 # Extra input layers
 
+`s2_maxndvi_2026_aprjul.tif` is the same product for 2026-04-01 to 2026-07-31 (follow-up season). A pixel green (max NDVI >= 0.50) in both springs is treated as an ongoing crop cycle and lowers the site's priority; detection is not changed. Build it with `python3 scripts/fetch_seasonal_ndvi.py --pack data/new-tashkent --start 2026-04-01 --end 2026-07-31 --out layers/s2_maxndvi_2026_aprjul.tif`.
+
 `s2_maxndvi_2025_aprjul.tif` is the 2025 re-greening layer used by the detector (optional; the pipeline falls back to the two-date method when it is missing).
 
 - Band 1: maximum NDVI x 10000 over clear Copernicus Sentinel-2 L2A observations, tile 42TWL, 2025-04-01 to 2025-07-31 (all before the 2025-08-16 comparison scene). `-32768` = no clear observation.

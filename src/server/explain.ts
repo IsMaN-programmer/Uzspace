@@ -34,7 +34,7 @@ export function confidence(m: SiteMetrics, areaM2: number): Confidence {
   if (seasonalDoubt || areaM2 < 2000) return "uncertain";
   // high: change stayed bare through Apr-Jul 2025 (or no seasonal layer contradicts it), shows clear
   // brightening, and has either structure evidence or a substantial footprint.
-  const persistent = m.seasonalUsed ? m.seasonalShare < 0.2 : false;
+  const persistent = m.followupUsed ? m.cropCycleShare < 0.2 : m.seasonalUsed ? m.seasonalShare < 0.2 : false;
   if (persistent && m.dVis >= 0.03 && (m.structureShare >= 0.3 || areaM2 >= 50_000)) return "high";
   return "medium";
 }
@@ -51,7 +51,8 @@ function drivers(m: SiteMetrics, areaM2: number): Driver[] {
     { weight: w.bright * m.brightTerm, text: "visible reflectance up " + m.dVis.toFixed(3) },
     { weight: w.road * m.roadTerm, text: metres(m.roadDistanceM) + " from a " + (m.roadClass ?? "major") + " road" },
   ];
-  if (m.seasonalUsed) list.push({ weight: w.persist * m.persistTerm, text: pct(1 - m.seasonalShare) + " stayed non-vegetated through Apr-Jul 2025" });
+  if (m.followupUsed) list.push({ weight: w.persist * m.persistTerm, text: pct(1 - m.cropCycleShare) + " did not return to a crop cycle by spring 2026" });
+  else if (m.seasonalUsed) list.push({ weight: w.persist * m.persistTerm, text: pct(1 - m.seasonalShare) + " stayed non-vegetated through Apr-Jul 2025" });
   return list.filter(d => d.weight > 0.005).sort((a, b) => b.weight - a.weight);
 }
 
@@ -62,8 +63,10 @@ export function explain(site: Candidate, total: number, period1: string, period2
   const facts: string[] = [];
   if (m.ndvi2023 >= 0.5 && m.ndvi2025 < 0.35) facts.push("expansion into land that was vegetated in 2023 (NDVI " + m.ndvi2023.toFixed(2) + " to " + m.ndvi2025.toFixed(2) + ")");
   if (m.roadDistanceM > 2000) facts.push("over 2 km from trunk/primary/secondary roads");
+  if (m.followupUsed && m.clearedShare >= 0.3) facts.push(pct(m.clearedShare) + " was cleared during the 2025 season and still non-vegetated in spring 2026");
   const lowered: string[] = [];
-  if (m.seasonalUsed && m.seasonalPenalty) lowered.push(pct(m.seasonalShare) + " of the area was green earlier in 2025 (likely harvest)");
+  if (m.followupUsed && m.seasonalPenalty) lowered.push(pct(m.cropCycleShare) + " of the area was green in both spring 2025 and spring 2026 (ongoing crop cycle)");
+  else if (m.seasonalUsed && m.seasonalPenalty) lowered.push(pct(m.seasonalShare) + " of the area was green earlier in 2025 (possible harvest)");
   if (!m.seasonalUsed && m.agriPenalty) lowered.push("green-to-bare-soil pattern without structure evidence (possible harvest)");
   const priorityReason = "Rank " + site.rank + " of " + total + ": " + ha(a) + " of " + typeLabel[type] + ", " + conf + " confidence. " +
     "Ranked mainly for: " + (top.length ? top.join("; ") : "small change signal") + "." +
@@ -79,15 +82,18 @@ export function explain(site: Candidate, total: number, period1: string, period2
   };
   const caveats: string[] = [];
   if (m.dVis < 0) caveats.push("surface darkened: possible demolition, regrading, wet soil or shadow, not necessarily a new build");
-  if (m.seasonalUsed && m.seasonalShare >= 0.5) caveats.push("much of the site was green in Apr-Jul 2025, so this may be seasonal harvest or very recent clearing");
+  if (m.followupUsed && m.cropCycleShare >= 0.5) caveats.push("most of the site was green in both spring 2025 and spring 2026, which matches crop rotation or a paused site rather than lasting construction");
+  else if (!m.followupUsed && m.seasonalUsed && m.seasonalShare >= 0.5) caveats.push("much of the site was green in Apr-Jul 2025, so this may be seasonal harvest or very recent clearing");
   if (!m.seasonalUsed && m.agriPenalty) caveats.push("green-to-bare-soil without structure evidence may be seasonal harvest or ploughing");
   if (a > 500_000) caveats.push("very large connected zone that may merge several plots; inspect the brightest parts first");
   if (type === "building_footprint" || type === "paved_surface") caveats.push("bright surfaces can also be dry compacted ground, greenhouse film or stored materials");
   if (!caveats.length) caveats.push("physical change only; confirm with high-resolution imagery or a site visit");
-  const evidence = "Sentinel-2 L2A " + period1 + " vs " + period2 + (m.seasonalUsed ? " plus clear Apr-Jul 2025 scenes (avg " + m.seasonalObsMean.toFixed(0) + " looks per pixel)" : "") + ". " +
+  const evidence = "Sentinel-2 L2A " + period1 + " vs " + period2 + (m.seasonalUsed ? " plus clear Apr-Jul 2025 scenes (avg " + m.seasonalObsMean.toFixed(0) + " looks per pixel)" : "") +
+    (m.followupUsed ? " and Apr-Jul 2026 follow-up scenes" : "") + ". " +
     "Mean NDVI " + m.ndvi2023.toFixed(2) + " to " + m.ndvi2025.toFixed(2) + ", NDBI change " + f2(m.ndbiChange) +
     ", visible reflectance change " + f2(m.dVis) + ", BSI 2025 " + m.bsi2025.toFixed(2) +
-    (m.seasonalUsed && m.seasonalMaxNdvi !== null ? ", Apr-Jul 2025 max NDVI " + m.seasonalMaxNdvi.toFixed(2) : "") + ". " +
+    (m.seasonalUsed && m.seasonalMaxNdvi !== null ? ", Apr-Jul 2025 max NDVI " + m.seasonalMaxNdvi.toFixed(2) : "") +
+    (m.followupUsed && m.followupMaxNdvi !== null ? ", Apr-Jul 2026 max NDVI " + m.followupMaxNdvi.toFixed(2) : "") + ". " +
     observed[type] + " Caveat: " + caveats.slice(0, 2).join("; ") + ".";
 
   return { priorityReason, evidence, changeType: type, confidence: conf, sensorsUsed: "S2" as const };

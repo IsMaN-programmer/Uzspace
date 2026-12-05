@@ -6,7 +6,7 @@ import { matchDistance, minimumArea, type Candidate, type DatasetInfo, type Grid
 import { areaOf, boundsOf, contains, distanceToBounds, distanceToLines, lonLat, perimeterOf, withinDistance } from "./geometry.js";
 import { readRaster, readReferences, sources } from "./dataset.js";
 import { decodeGeometry, openReadOnly } from "./geopackage.js";
-import { readSeasonal, seasonalNoData, type Seasonal } from "./seasonal.js";
+import { followupFile, readSeasonal, seasonalNoData, type Seasonal } from "./seasonal.js";
 import { explain } from "./explain.js";
 
 // Re-greening test (optional layer layers/s2_maxndvi_2025_aprjul.tif, max NDVI over clear S2 scenes
@@ -22,6 +22,12 @@ import { explain } from "./explain.js";
 // Known limitation: a field cleared for construction during May-July 2025 also looked green in spring;
 // with LANDWATCH_SEASONAL_MODE=rank such pixels are kept and only ranked lower.
 const SEASONAL_EXCLUDE = 6000, SEASONAL_GREEN = 5000, SEASONAL_MIN_OBS = 2;
+// Follow-up test (optional layer layers/s2_maxndvi_2026_aprjul.tif, same method for Apr-Jul 2026).
+// Being green in spring 2025 alone does not separate harvest from construction here: 74% of the AOI
+// and 3 of 4 dev construction points were green then, because fields were cleared during the season.
+// The next season does separate them: a pixel green (max NDVI >= 0.50) in BOTH Apr-Jul 2025 and
+// Apr-Jul 2026 is still in a crop/vegetation cycle (cropCycleShare); a pixel that did not return to
+// vegetation in 2026 after its 2025 change stayed cleared or built. Ranking only; detection unchanged.
 type SeasonalMode = "exclude" | "rank" | "off";
 function seasonalMode(): SeasonalMode {
   const mode = process.env.LANDWATCH_SEASONAL_MODE ?? "rank";
@@ -187,7 +193,7 @@ function signed(number: number) {
 }
 
 function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, dataset: DatasetInfo, roads: Road[],
-    seasonal: Seasonal | null, mode: SeasonalMode, progress: (step: Step) => void) {
+    seasonal: Seasonal | null, followup: Seasonal | null, mode: SeasonalMode, progress: (step: Step) => void) {
   const grid = dataset.grid;
   const { mask, structureFired, seasonalExcluded } = signals(a, b, qa, qb, dataset, seasonal, mode === "exclude");
   progress("Grouping candidate sites");
@@ -199,6 +205,7 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
     let sumC = 0, sumR = 0, sumCC = 0, sumRR = 0, sumCR = 0;
     let ndvi23Sum = 0, ndvi25Sum = 0, ndbiChange = 0, brightnessChange = 0, dVisSum = 0, bsi25Sum = 0, structureCount = 0;
     let seasonalSeen = 0, seasonalGreen = 0, seasonalSum = 0, seasonalObs = 0;
+    let followSeen = 0, followGreen = 0, followSum = 0, cycleCount = 0, clearedCount = 0;
     const enqueue = (p: number) => {
       if (mask[p]) { mask[p] = 0; queue[tail++] = p; }
     };
@@ -222,6 +229,14 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
         seasonalSum += seasonal.maxNdvi[p] / 10000;
         seasonalObs += seasonal.observations[p];
         if (seasonal.maxNdvi[p] >= SEASONAL_GREEN) seasonalGreen++;
+        if (followup && followup.observations[p] >= SEASONAL_MIN_OBS && followup.maxNdvi[p] !== seasonalNoData) {
+          followSeen++;
+          followSum += followup.maxNdvi[p] / 10000;
+          const green25 = seasonal.maxNdvi[p] >= SEASONAL_GREEN, green26 = followup.maxNdvi[p] >= SEASONAL_GREEN;
+          if (green26) followGreen++;
+          if (green25 && green26) cycleCount++;          // green both springs: ongoing crop/vegetation cycle
+          if (green25 && !green26) clearedCount++;       // cleared during 2025 and still non-vegetated in 2026
+        }
       }
       for (let row = Math.max(0, r - 1); row <= Math.min(grid.height - 1, r + 1); row++) {
         for (let col = Math.max(0, c - 1); col <= Math.min(grid.width - 1, c + 1); col++) enqueue(row * grid.width + col);
@@ -278,9 +293,15 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
     const seasonalShare = seasonalSeen ? seasonalGreen / seasonalSeen : 0;
     const seasonalMaxNdvi = seasonalSeen ? seasonalSum / seasonalSeen : null;
     // persistTerm: rewards change that stayed non-vegetated through the 2025 season.
-    const persistTerm = seasonalUsed ? 1 - seasonalShare : 0;
-    // seasonalPenalty: most of the site re-greened in 2025, so the August bareness is likely seasonal.
-    const seasonalPenalty = seasonalUsed && seasonalShare >= 0.5 ? 1 : 0;
+    const followupUsed = seasonalUsed && Boolean(followup) && followSeen / tail >= 0.5;
+    const cropCycleShare = followSeen ? cycleCount / followSeen : 0;
+    const clearedShare = followSeen ? clearedCount / followSeen : 0;
+    const followupGreenShare = followSeen ? followGreen / followSeen : 0;
+    const followupMaxNdvi = followSeen ? followSum / followSeen : null;
+    // With the 2026 layer: persistence = share NOT in a two-spring crop cycle; penalty only when most of
+    // the site was green in both springs. Without it: the 2025-only rule (green in spring 2025).
+    const persistTerm = followupUsed ? 1 - cropCycleShare : seasonalUsed ? 1 - seasonalShare : 0;
+    const seasonalPenalty = followupUsed ? (cropCycleShare >= 0.5 ? 1 : 0) : seasonalUsed && seasonalShare >= 0.5 ? 1 : 0;
     // Without the layer the original two-date score is kept unchanged; with it, direct seasonal
     // evidence replaces the two-date agriPenalty heuristic.
     const score = seasonalUsed
@@ -295,6 +316,7 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
         sizeTerm, structTerm, brightTerm, roadTerm, agriPenalty, score,
         seasonalUsed, seasonalShare, seasonalCoverage, seasonalMaxNdvi, persistTerm, seasonalPenalty,
         seasonalObsMean: seasonalSeen ? seasonalObs / seasonalSeen : 0, ndbiChange: swir,
+        followupUsed, cropCycleShare, clearedShare, followupGreenShare, followupMaxNdvi,
         perimeterM, widthM: areaM2 / lengthM, lengthM },
       changeType: "other", confidence: "medium", sensorsUsed: "S2",
     } });
@@ -340,14 +362,16 @@ export async function analyze(dataset: DatasetInfo, progress: (step: Step) => vo
   const roads = loadRoads(dataset.path);
   const mode = seasonalMode();
   const seasonal = mode === "off" ? null : await readSeasonal(grid);
-  const { sites, seasonalExcluded } = detect(a, b, qa, qb, dataset, roads, seasonal, mode, progress);
+  const followup = seasonal ? await readSeasonal(grid, followupFile) : null;
+  const { sites, seasonalExcluded } = detect(a, b, qa, qb, dataset, roads, seasonal, followup, mode, progress);
   progress("Checking reference points");
   const validation = readReferences(dataset.path, split).map(point => checkReference(point, sites));
   progress("Saving results");
   return {
     id: randomUUID(), datasetKey: dataset.key, createdAt: new Date().toISOString(),
     sites, validation, minimumAreaM2: minimumArea,
-    seasonal: seasonal && mode !== "off" ? { mode, file: seasonal.path, excludedPixels: seasonalExcluded } : null,
+    seasonal: seasonal && mode !== "off" ? { mode, file: seasonal.path, excludedPixels: seasonalExcluded,
+      followupFile: followup?.path ?? null } : null,
     areaM2: Math.round(sites.reduce((sum, site) => sum + site.areaM2, 0) * 100) / 100,
   };
 }

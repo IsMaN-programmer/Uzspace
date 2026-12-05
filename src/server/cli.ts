@@ -26,6 +26,7 @@ try {
       ...(action === "development" ? { development: run.validation.map(({id, label, flagged, siteId}) => {
         const m = run.sites.find(site => site.id === siteId)?.metrics;
         return { id, label, flagged, siteId, ...(m ? { seasonalShare: +m.seasonalShare.toFixed(3),
+          cropCycleShare: m.followupUsed ? +m.cropCycleShare.toFixed(3) : null,
           seasonalMaxNdvi: m.seasonalMaxNdvi === null ? null : +m.seasonalMaxNdvi.toFixed(3), score: +m.score.toFixed(3) } : {}) };
       }) } : {}),
     }, null, 2));

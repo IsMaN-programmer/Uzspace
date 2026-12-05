@@ -6,6 +6,8 @@ import type { Grid } from "../shared/model.js";
 // Optional 2025 re-greening layer produced by scripts/fetch_seasonal_ndvi.py:
 // band 1 = max NDVI x 10000 over clear Sentinel-2 L2A scenes 2025-04-01..2025-07-31, band 2 = clear observations.
 export const seasonalFile = "s2_maxndvi_2025_aprjul.tif";
+// Optional follow-up layer, same format, clear scenes 2026-04-01..2026-07-31 (the next growing season).
+export const followupFile = "s2_maxndvi_2026_aprjul.tif";
 export const seasonalNoData = -32768;
 
 export type Seasonal = { maxNdvi: Int16Array; observations: Int16Array; path: string };
@@ -14,8 +16,8 @@ export function layersDirectory() {
   return process.env.LANDWATCH_LAYERS_DIR ? resolve(process.env.LANDWATCH_LAYERS_DIR) : resolve("layers");
 }
 
-export async function readSeasonal(grid: Grid): Promise<Seasonal | null> {
-  const path = join(layersDirectory(), seasonalFile);
+export async function readSeasonal(grid: Grid, file = seasonalFile): Promise<Seasonal | null> {
+  const path = join(layersDirectory(), file);
   try {
     if (!(await stat(path)).isFile()) return null;
   } catch (error) {

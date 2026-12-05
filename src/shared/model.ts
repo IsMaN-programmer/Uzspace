@@ -54,6 +54,11 @@ export type SiteMetrics = {
   persistTerm: number;
   seasonalPenalty: number;
   seasonalObsMean: number;
+  followupUsed: boolean;
+  cropCycleShare: number;
+  clearedShare: number;
+  followupGreenShare: number;
+  followupMaxNdvi: number | null;
   ndbiChange: number;
   perimeterM: number;
   widthM: number;
@@ -103,7 +108,7 @@ export type Run = {
   validation: Validation[];
   areaM2: number;
   minimumAreaM2: number;
-  seasonal: { mode: "exclude" | "rank"; file: string; excludedPixels: number } | null;
+  seasonal: { mode: "exclude" | "rank"; file: string; excludedPixels: number; followupFile: string | null } | null;
 };
 
 export type Step = "Reading local dataset" | "Comparing images" | "Grouping candidate sites" | "Checking reference points" | "Saving results";

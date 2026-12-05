@@ -45,6 +45,7 @@ export async function exportRun(directory: string, dataset: DatasetInfo, run: Ru
         change_type: site.changeType, confidence: site.confidence, sensors_used: site.sensorsUsed,
         priority_score: +m.score.toFixed(4), structure_share: +m.structureShare.toFixed(3),
         seasonal_green_share: m.seasonalUsed ? +m.seasonalShare.toFixed(3) : "",
+        crop_cycle_share_2025_2026: m.followupUsed ? +m.cropCycleShare.toFixed(3) : "",
         ndvi_2023: +m.ndvi2023.toFixed(3), ndvi_2025: +m.ndvi2025.toFixed(3), visible_change: +m.dVis.toFixed(4),
         bsi_2025: +m.bsi2025.toFixed(3), road_distance_m: Math.round(m.roadDistanceM), road_class: m.roadClass ?? "",
       };

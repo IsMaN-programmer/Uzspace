@@ -151,7 +151,7 @@ def build(catalog, profile: dict, pack_tif: str, bbox, args) -> None:
     with cf.ThreadPoolExecutor(max_workers=args.workers) as pool:
         futures = {pool.submit(scene_ndvi, it, profile): it for it in items}
         for future in cf.as_completed(futures):
-            item = futures[future]
+            item = futures.pop(future)  # drop the reference so finished scenes are freed
             try:
                 ndvi, clear = future.result()
             except Exception as error:
