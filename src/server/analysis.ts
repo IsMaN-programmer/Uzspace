@@ -23,7 +23,7 @@ import { readSeasonal, seasonalNoData, type Seasonal } from "./seasonal.js";
 const SEASONAL_EXCLUDE = 6000, SEASONAL_GREEN = 5000, SEASONAL_MIN_OBS = 2;
 type SeasonalMode = "exclude" | "rank" | "off";
 function seasonalMode(): SeasonalMode {
-  const mode = process.env.LANDWATCH_SEASONAL_MODE ?? "exclude";
+  const mode = process.env.LANDWATCH_SEASONAL_MODE ?? "rank";
   if (mode !== "exclude" && mode !== "rank" && mode !== "off") throw new Error("LANDWATCH_SEASONAL_MODE must be exclude, rank or off.");
   return mode;
 }

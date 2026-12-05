@@ -14,3 +14,4 @@ release/
 # Challenge data pack: download separately (see README), never commit
 /data/
 __pycache__/
+.venv/
