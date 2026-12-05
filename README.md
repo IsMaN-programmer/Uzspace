@@ -225,6 +225,17 @@ Matching follows the brief: a point counts as flagged if it is inside a candidat
 - **Low-ranked supported points.** VAL-07, 09 and 10 (`major_earthworks_grading`) are flagged but rank 3,166 to 4,737. At these points, max NDVI was 0.77 to 1.00 in spring 2025 and 0.90 to 1.00 in spring 2026 (3×3 window), which is more consistent with an active crop cycle than with lasting grading. Development point DEV-03, with the same label, behaves the same way (0.86 / 0.84). Small-building points (VAL-02 to 04) are also green in both springs at this window, which is expected for buildings inside gardens and orchards, so we rank rather than delete. We recommend expert review of these reference labels.
 - **Main false-positive mode.** The sample does not test it: none of the 10 unchanged points is a harvested field, so "0 false positives" must not be read as precision. We therefore also audited the queue itself.
 
+**Tested and rejected: radar-led detection of buildings on bare ground** (`scripts/radar_bare_ground_experiment.py`, `docs/radar_experiment.csv`, `docs/radar_experiment_A.jpg`, `docs/radar_experiment_B.jpg`)
+
+The misses above are structures on ground that was already bare, so we tested adding pixels where Sentinel-1 VV rose by at least 3 dB while the surface got brighter or less soil-like. Ploughing darkens soil and grading lowers VV, so this combination should point to new walls and roofs. The acceptance rule was fixed before any validation result was looked at: keep a variant only if all 8 development points stay correct **and** at least 70% of 30 randomly drawn new patches look like construction in a blind before/after visual check.
+
+| Variant | New patches (≥ 10 px) | Blind check of 30 | Decision |
+|---|---|---|---|
+| A: VV ≥ +3 dB, Δvisible ≥ +0.02, NDVI 2025 ≤ 0.35 | 695 | 8 construction, 10 unclear, 12 not (27%) | rejected |
+| B: bare in 2023 (NDVI ≤ 0.25, BSI ≥ 0.05), BSI fell ≥ 0.03, VV ≥ +3 dB, NDVI 2025 ≤ 0.30 | 338 | 13 construction, 6 unclear, 11 not (43%) | rejected |
+
+The false patches were mostly villages (radar varies over existing roofs and trees), riverbeds, dirt tracks, greenhouses and bare hills; the real ones were mostly new blocks next to construction zones that are already flagged. Both variants keep the development points correct. For transparency, and only after the decision: either variant would have changed the 26-point counts to 7 / 0 / 3 / 10 / 6 (one more missed building found). We did not adopt them, because the rule was fixed in advance and adding about 190 to 250 sites at 27 to 43% precision would cost reviewers more than one recovered point is worth. Detection is unchanged.
+
 **Team visual audit of the top 20** (our own check of the 10 m imagery; not official labels):
 - **17 consistent with construction:** new buildings and roofs, several with radar rises of +3 to +11 dB (for example a new high-rise with visible shadows, part of a large new complex, a new building in the middle of a field), the 14.7 ha clearing with new structures, and a campus building.
 - **3 uncertain:** a canal bank (radar +7.3 dB suggests a built structure such as canal lining), a strip along a road, and a small cleared patch.
@@ -256,7 +267,7 @@ Matching follows the brief: a point counts as flagged if it is inside a candidat
 
   Detection counts are unchanged except for removed water sites. A "structure" detection gate, designed after reviewing the validation misses, was tested and **rejected** because it added about 1,800 noisy sites and 2 false positives. It survives only as a ranking attribute and changes no validation count.
 - **v2.1:** threshold sensitivity analysis (`scripts/sensitivity.py`, `docs/sensitivity.csv`). Sentinel-1 per-track VV/VH change (Copernicus Data Space, openEO) as ranking and confidence evidence; `sensors_used = S2+S1`; radar values in reasons, evidence notes and the app. Detection and the 26-point counts are unchanged. The first Sentinel-1 attempt, mixing tracks in one composite, was replaced by the per-track change. The pre-radar version is tagged `v2-before-s1`.
-- **v2.2 (this version):** review hotspots inside sites of 10 ha or more (`src/server/hotspots.ts`, `outputs/review_hotspots.csv`, `hotspot_count`, "Inspect first" in evidence notes, numbered markers and an "Inspect first" list in the app). App fixes: the before/after divider reaches both edges, sites on the image edge can be centred, the site tag stays inside the map, and a run saved by an older method version is not reopened. Optional approval-check demo with SYNTHETIC records (`src/server/approvals.ts`, `scripts/make_synthetic_approvals.py`, `outputs/approval_matching_SYNTHETIC.csv`, app layer, panel and queue filter). Review queue pagination (first/last, page box, rows per page). Detection, polygons, ranks and the 26-point counts are unchanged.
+- **v2.2 (this version):** review hotspots inside sites of 10 ha or more (`src/server/hotspots.ts`, `outputs/review_hotspots.csv`, `hotspot_count`, "Inspect first" in evidence notes, numbered markers and an "Inspect first" list in the app). App fixes: the before/after divider reaches both edges, sites on the image edge can be centred, the site tag stays inside the map, and a run saved by an older method version is not reopened. Optional approval-check demo with SYNTHETIC records (`src/server/approvals.ts`, `scripts/make_synthetic_approvals.py`, `outputs/approval_matching_SYNTHETIC.csv`, app layer, panel and queue filter). Review queue pagination (first/last, page box, rows per page). Radar-led detection of buildings on bare ground tested and rejected (see Validation). Detection, polygons, ranks and the 26-point counts are unchanged.
 
 ## AI disclosure
 - Claude (Anthropic, via claude.ai) was used to review the solution against the brief, to inspect imagery and outputs, to design and write the v2 code changes (ranking, seasonal layers, explanations, previews, geometry fixes), and to draft this README.
@@ -273,8 +284,8 @@ Matching follows the brief: a point counts as flagged if it is inside a candidat
 src/server/   analysis.ts (detection, scoring), explain.ts (reasons, labels), hotspots.ts, approvals.ts (SYNTHETIC demo), seasonal.ts, export.ts, preview.ts, geometry.ts
 src/web/      React UI (map, queue, validation, export)
 src/electron/ desktop shell
-scripts/      fetch_seasonal_ndvi.py (seasonal layers), fetch_s1_backscatter.py (radar layer), sensitivity.py, make_synthetic_approvals.py, requirements.txt
-docs/         sensitivity.csv
+scripts/      fetch_seasonal_ndvi.py (seasonal layers), fetch_s1_backscatter.py (radar layer), sensitivity.py, make_synthetic_approvals.py, radar_bare_ground_experiment.py, requirements.txt
+docs/         sensitivity.csv, radar_experiment.csv and its two contact sheets
 layers/       seasonal NDVI and Sentinel-1 change layers (derived), SYNTHETIC approval records (demo), all committed
 outputs/      submission files
 ```
