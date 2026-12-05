@@ -55,10 +55,11 @@ function QueueView({ dataset, run, selected, select, locate }: {
         </select>
       </div>
       <div className="table-scroll"><table>
-        <thead><tr><th>Priority</th><th>Site ID</th><th>Area</th><th>Priority reason</th><th>Status</th></tr></thead>
+        <thead><tr><th>Priority</th><th>Site ID</th><th>Area</th><th>Type</th><th>Confidence</th><th>Priority reason</th><th>Status</th></tr></thead>
         <tbody>{rows.map(site => <tr key={site.id} onClick={() => select(site.id)} className={selected?.id === site.id ? "active-row" : ""}>
           <td>{site.rank}</td><td><button className="text-button" onClick={() => select(site.id)}>{site.id}</button></td>
-          <td className="nowrap">{number(site.areaM2)} m²</td><td>{site.priorityReason}</td><td><span className="review">Requires review</span></td>
+          <td className="nowrap">{number(site.areaM2)} m²</td><td className="nowrap">{site.changeType?.replaceAll("_", " ") ?? "—"}</td>
+          <td>{site.confidence ?? "—"}</td><td>{site.priorityReason}</td><td><span className="review">Requires review</span></td>
         </tr>)}</tbody>
       </table>{!rows.length && <Empty title="No sites match the search" />}</div>
       <div className="pagination">
@@ -122,6 +123,7 @@ const files = [
   ["summary_metrics.csv", "Candidate counts, area and diagnostic totals"],
   ["validation_results.csv", "One row per reference point"],
   ["review_queue.geojson", "All candidate sites in WGS 84"],
+  ["review_queue.csv", "Same queue as a CSV table (template column order)"],
   ["candidate_sites.gpkg", "Candidate polygons in EPSG:32642"],
 ];
 

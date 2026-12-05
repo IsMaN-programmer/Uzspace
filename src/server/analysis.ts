@@ -3,10 +3,11 @@ import { join } from "node:path";
 import clipping from "polygon-clipping";
 import { matchDistance, minimumArea, type Candidate, type DatasetInfo, type Grid, type MultiPolygon,
   type Position, type Reference, type Ring, type Run, type Step, type Validation } from "../shared/model.js";
-import { areaOf, boundsOf, contains, distanceToBounds, distanceToLines, lonLat, withinDistance } from "./geometry.js";
+import { areaOf, boundsOf, contains, distanceToBounds, distanceToLines, lonLat, perimeterOf, withinDistance } from "./geometry.js";
 import { readRaster, readReferences, sources } from "./dataset.js";
 import { decodeGeometry, openReadOnly } from "./geopackage.js";
 import { readSeasonal, seasonalNoData, type Seasonal } from "./seasonal.js";
+import { explain } from "./explain.js";
 
 // Re-greening test (optional layer layers/s2_maxndvi_2025_aprjul.tif, max NDVI over clear S2 scenes
 // 2025-04-01..07-31, i.e. the same season but before the 2025-08-16 comparison scene).
@@ -195,9 +196,9 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
   for (let start = 0; start < mask.length; start++) {
     if (!mask[start]) continue;
     let tail = 0;
-    let sumC = 0, sumR = 0;
+    let sumC = 0, sumR = 0, sumCC = 0, sumRR = 0, sumCR = 0;
     let ndvi23Sum = 0, ndvi25Sum = 0, ndbiChange = 0, brightnessChange = 0, dVisSum = 0, bsi25Sum = 0, structureCount = 0;
-    let seasonalSeen = 0, seasonalGreen = 0, seasonalSum = 0;
+    let seasonalSeen = 0, seasonalGreen = 0, seasonalSum = 0, seasonalObs = 0;
     const enqueue = (p: number) => {
       if (mask[p]) { mask[p] = 0; queue[tail++] = p; }
     };
@@ -206,6 +207,9 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
       const p = queue[next], c = p % grid.width, r = (p - c) / grid.width, i = p * 6;
       sumC += c + 0.5;
       sumR += r + 0.5;
+      sumCC += (c + 0.5) ** 2;
+      sumRR += (r + 0.5) ** 2;
+      sumCR += (c + 0.5) * (r + 0.5);
       ndvi23Sum += ratio(a[i + 3], a[i + 2]);
       ndvi25Sum += ratio(b[i + 3], b[i + 2]);
       ndbiChange += ratio(b[i + 4], b[i + 3]) - ratio(a[i + 4], a[i + 3]);
@@ -216,6 +220,7 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
       if (seasonal && seasonal.observations[p] >= SEASONAL_MIN_OBS && seasonal.maxNdvi[p] !== seasonalNoData) {
         seasonalSeen++;
         seasonalSum += seasonal.maxNdvi[p] / 10000;
+        seasonalObs += seasonal.observations[p];
         if (seasonal.maxNdvi[p] >= SEASONAL_GREEN) seasonalGreen++;
       }
       for (let row = Math.max(0, r - 1); row <= Math.min(grid.height - 1, r + 1); row++) {
@@ -226,6 +231,13 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
     const cells = queue.subarray(0, tail);
     const polygons = componentGeometry(cells, grid, dataset.boundary);
     const areaM2 = areaOf(polygons);
+    const perimeterM = perimeterOf(polygons);
+    // Principal-axis length from the pixel second moments (a uniform strip of length L has variance
+    // L^2/12 along its axis); width = area / length. Used by the "road" change_type rule.
+    const mc = sumC / tail, mr = sumR / tail;
+    const vcc = sumCC / tail - mc * mc, vrr = sumRR / tail - mr * mr, vcr = sumCR / tail - mc * mr;
+    const major = (vcc + vrr) / 2 + Math.sqrt(((vcc - vrr) / 2) ** 2 + vcr * vcr);
+    const lengthM = Math.max(grid.pixel, Math.sqrt(12 * major) * grid.pixel);
     if (areaM2 + 0.00001 < minimumArea) continue;
     let best = Infinity;
     let projectedPoint = world(grid, sumC / tail, sumR / tail);
@@ -244,11 +256,6 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
     if (ndvi2025 < 0) continue;
     const vegetation = ndvi2025 - ndvi2023, swir = ndbiChange / tail, bright = brightnessChange / tail;
     const dVis = dVisSum / tail, bsi2025 = bsi25Sum / tail, structureShare = structureCount / tail;
-    const reason = vegetation <= -0.12
-      ? "Vegetation loss and surface brightening across a connected cluster."
-      : "Brighter surface with a measurable shortwave-infrared change.";
-    const explanation = "Mean changes across the polygon: NDVI " + signed(vegetation) + ", NDBI " +
-      signed(swir) + ", brightness " + signed(bright) + ". Inspect the imagery for surface changes.";
 
     const { distance: roadDistanceM, highway: roadClass } = nearestRoad(projectedPoint, roads);
     // sizeTerm: 0 at 0.1 ha, 1 at 100 ha (log-scaled so a 5 ha and a 50 ha site aren't
@@ -283,14 +290,18 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
     patches.push({ score, site: {
       id: "", rank: 0, status: "requires_review", areaM2: Math.round(areaM2 * 100) / 100,
       location: lonLat(projectedPoint), projectedPoint, polygons, bounds: boundsOf(polygons),
-      priorityReason: reason, evidence: explanation,
+      priorityReason: "", evidence: "", // filled by explain() once ranks are known
       metrics: { ndvi2023, ndvi2025, dVis, bsi2025, structureShare, roadDistanceM, roadClass,
         sizeTerm, structTerm, brightTerm, roadTerm, agriPenalty, score,
-        seasonalUsed, seasonalShare, seasonalCoverage, seasonalMaxNdvi, persistTerm, seasonalPenalty },
+        seasonalUsed, seasonalShare, seasonalCoverage, seasonalMaxNdvi, persistTerm, seasonalPenalty,
+        seasonalObsMean: seasonalSeen ? seasonalObs / seasonalSeen : 0, ndbiChange: swir,
+        perimeterM, widthM: areaM2 / lengthM, lengthM },
+      changeType: "other", confidence: "medium", sensorsUsed: "S2",
     } });
   }
   const sites = patches.sort((a, b) => b.score - a.score || b.site.areaM2 - a.site.areaM2)
-    .map(({site}, i) => ({ ...site, rank: i + 1, id: "CHG-" + String(i + 1).padStart(3, "0") }));
+    .map(({site}, i) => ({ ...site, rank: i + 1, id: "CHG-" + String(i + 1).padStart(3, "0") }))
+    .map((site, _, all) => ({ ...site, ...explain(site, all.length, dataset.beforeDate, dataset.afterDate) }));
   return { sites, seasonalExcluded };
 }
 
@@ -302,10 +313,18 @@ function checkReference(reference: Reference, sites: Candidate[]): Validation {
       y >= bottom - matchDistance && y <= top + matchDistance && withinDistance(reference.position, site.polygons, matchDistance);
   });
   const flagged = Boolean(match);
+  // Distance to the nearest candidate polygon (0 inside), reported per point; matching itself is unchanged.
+  let distanceM = Infinity;
+  for (const site of sites) {
+    if (distanceToBounds(reference.position, site.bounds) >= distanceM) continue;
+    const d = contains(reference.position, site.polygons) ? 0 : distanceToLines(reference.position, site.polygons.flat());
+    if (d < distanceM) distanceM = d;
+  }
   const category = reference.label === "uncertain" ? "Uncertain case"
     : reference.label === "construction_change" ? (flagged ? "Supported detection" : "Missed change")
     : flagged ? "False positive" : "Correctly unchanged";
-  return { ...reference, flagged, siteId: match?.id ?? null, category };
+  return { ...reference, flagged, siteId: match?.id ?? null, siteRank: match?.rank ?? null,
+    distanceM: Math.round(distanceM * 10) / 10, category };
 }
 
 export async function analyze(dataset: DatasetInfo, progress: (step: Step) => void, split: "validation" | "development" = "validation"): Promise<Run> {

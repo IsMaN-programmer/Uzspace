@@ -32,9 +32,29 @@ export async function exportRun(directory: string, dataset: DatasetInfo, run: Ru
       ["diag_correctly_unchanged", count("Correctly unchanged"), "count", "Reference unchanged / not flagged"],
       ["diag_uncertain_cases", count("Uncertain case"), "count", "Reference uncertain"],
     ]);
+    // Required columns first (point_id, suggested_label, model_output, category), then per-point detail.
     const validation = csv([
-      ["point_id", "suggested_label", "model_output", "category"],
-      ...run.validation.map(point => [point.id, point.label, point.flagged ? "requires_review" : "not_flagged", point.category]),
+      ["point_id", "suggested_label", "model_output", "category", "site_id", "site_rank", "distance_to_nearest_site_m", "stratum"],
+      ...run.validation.map(point => [point.id, point.label, point.flagged ? "requires_review" : "not_flagged", point.category,
+        point.siteId ?? "", point.siteRank ?? "", point.distanceM, point.stratum]),
+    ]);
+    // Template columns (05_templates/review_queue_template.csv) in order, then the optional/explanatory ones.
+    const extra = (site: Run["sites"][number]) => {
+      const m = site.metrics;
+      return {
+        change_type: site.changeType, confidence: site.confidence, sensors_used: site.sensorsUsed,
+        priority_score: +m.score.toFixed(4), structure_share: +m.structureShare.toFixed(3),
+        seasonal_green_share: m.seasonalUsed ? +m.seasonalShare.toFixed(3) : "",
+        ndvi_2023: +m.ndvi2023.toFixed(3), ndvi_2025: +m.ndvi2025.toFixed(3), visible_change: +m.dVis.toFixed(4),
+        bsi_2025: +m.bsi2025.toFixed(3), road_distance_m: Math.round(m.roadDistanceM), road_class: m.roadClass ?? "",
+      };
+    };
+    const header = ["site_id", "lat", "lon", "area_m2", "period_1", "period_2", "priority_rank", "priority_reason", "status", "evidence_note"];
+    const queueCsv = csv([
+      [...header, ...(run.sites.length ? Object.keys(extra(run.sites[0])) : [])],
+      ...run.sites.map(site => [site.id, site.location[1].toFixed(6), site.location[0].toFixed(6), site.areaM2,
+        dataset.beforeDate, dataset.afterDate, site.rank, site.priorityReason, site.status, site.evidence,
+        ...Object.values(extra(site))]),
     ]);
     const queue = {
       type: "FeatureCollection",
@@ -45,7 +65,7 @@ export async function exportRun(directory: string, dataset: DatasetInfo, run: Ru
         properties: {
           site_id: site.id, lat: site.location[1], lon: site.location[0], area_m2: site.areaM2,
           period_1: dataset.beforeDate, period_2: dataset.afterDate, priority_rank: site.rank,
-          priority_reason: site.priorityReason, status: site.status, evidence_note: site.evidence,
+          priority_reason: site.priorityReason, status: site.status, evidence_note: site.evidence, ...extra(site),
         },
       })),
     };
@@ -53,6 +73,7 @@ export async function exportRun(directory: string, dataset: DatasetInfo, run: Ru
       writeFile(join(stage, "summary_metrics.csv"), summary, "utf8"),
       writeFile(join(stage, "validation_results.csv"), validation, "utf8"),
       writeFile(join(stage, "review_queue.geojson"), JSON.stringify(queue) + "\n", "utf8"),
+      writeFile(join(stage, "review_queue.csv"), queueCsv, "utf8"),
     ]);
     writeCandidates(join(stage, "candidate_sites.gpkg"), join(dataset.path, sources.boundary), run.sites);
     if (await stat(output).then(() => true).catch(error => {

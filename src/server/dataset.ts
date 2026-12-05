@@ -103,8 +103,8 @@ export function readReferences(path: string, split: "development" | "validation"
   const db = openReadOnly(join(path, sources[split]));
   try {
     const rows = db.prepare(split === "development"
-      ? "SELECT point_id, label, geom FROM dev_examples ORDER BY fid"
-      : "SELECT point_id, suggested_label AS label, geom FROM validation_points ORDER BY fid").all();
+      ? "SELECT point_id, label, stratum, geom FROM dev_examples ORDER BY fid"
+      : "SELECT point_id, suggested_label AS label, stratum, geom FROM validation_points ORDER BY fid").all();
     if (rows.length !== (split === "development" ? 8 : 26)) throw new Error("Unexpected number of " + split + " points.");
     return rows.map(row => {
       const label = row.label;
@@ -113,7 +113,7 @@ export function readReferences(path: string, split: "development" | "validation"
       }
       const shape = decodeGeometry(row.geom);
       if (shape.type !== "point") throw new Error("The reference geometry must be a point.");
-      return { id: String(row.point_id), label, position: shape.point };
+      return { id: String(row.point_id), label, position: shape.point, stratum: String(row.stratum ?? "") };
     });
   } finally {
     db.close();

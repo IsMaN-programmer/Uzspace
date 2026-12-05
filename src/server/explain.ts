@@ -1,0 +1,94 @@
+import type { Candidate, ChangeType, Confidence, SiteMetrics } from "../shared/model.js";
+
+// Turns each site's measured metrics into the review-queue text fields and labels.
+// Every rule is a fixed, documented threshold; nothing here changes detection or ranking.
+
+const typeLabel: Record<ChangeType, string> = {
+  building_footprint: "bright new surface (possible roofs or concrete)",
+  paved_surface: "partly bright new surface (possible paving or compacted yard)",
+  earthworks: "earthworks / site clearing",
+  road: "linear corridor (road or track)",
+  other: "mixed surface change",
+};
+
+const f2 = (n: number) => (n >= 0 ? "+" : "−") + Math.abs(n).toFixed(2);
+const pct = (n: number) => Math.round(n * 100) + "%";
+const ha = (m2: number) => (m2 / 10000).toFixed(m2 < 100000 ? 2 : 1) + " ha";
+const metres = (m: number) => (m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.round(m / 10) * 10 + " m");
+
+export function changeType(m: SiteMetrics, areaM2: number): ChangeType {
+  // road: thin and long. Principal-axis length >= 200 m, mean width (area/length) <= 30 m
+  // (1-3 Sentinel-2 pixels), elongation >= 8.
+  if (m.lengthM >= 200 && m.widthM <= 30 && m.lengthM / m.widthM >= 8) return "road";
+  // building_footprint: >= 30% of pixels became a bright non-soil surface with clear brightening.
+  if (m.structureShare >= 0.3 && m.dVis >= 0.05) return "building_footprint";
+  // paved_surface: a smaller but material share of bright non-soil surface.
+  if (m.structureShare >= 0.15) return "paved_surface";
+  // earthworks: now sparse (NDVI <= 0.3) and soil-like (BSI >= 0.05).
+  if (m.ndvi2025 <= 0.3 && m.bsi2025 >= 0.05) return "earthworks";
+  return "other";
+}
+
+export function confidence(m: SiteMetrics, areaM2: number): Confidence {
+  const seasonalDoubt = m.seasonalUsed ? m.seasonalPenalty === 1 : m.agriPenalty === 1;
+  if (seasonalDoubt || areaM2 < 2000) return "uncertain";
+  // high: change stayed bare through Apr-Jul 2025 (or no seasonal layer contradicts it), shows clear
+  // brightening, and has either structure evidence or a substantial footprint.
+  const persistent = m.seasonalUsed ? m.seasonalShare < 0.2 : false;
+  if (persistent && m.dVis >= 0.03 && (m.structureShare >= 0.3 || areaM2 >= 50_000)) return "high";
+  return "medium";
+}
+
+type Driver = { weight: number; text: string };
+
+function drivers(m: SiteMetrics, areaM2: number): Driver[] {
+  const w = m.seasonalUsed
+    ? { struct: 0.30, size: 0.25, bright: 0.15, road: 0.15, persist: 0.15 }
+    : { struct: 0.35, size: 0.25, bright: 0.20, road: 0.20, persist: 0 };
+  const list: Driver[] = [
+    { weight: w.struct * m.structTerm, text: pct(m.structureShare) + " of the area became a bright non-soil surface" },
+    { weight: w.size * m.sizeTerm, text: (areaM2 >= 100_000 ? "large footprint of " : "footprint of ") + ha(areaM2) },
+    { weight: w.bright * m.brightTerm, text: "visible reflectance up " + m.dVis.toFixed(3) },
+    { weight: w.road * m.roadTerm, text: metres(m.roadDistanceM) + " from a " + (m.roadClass ?? "major") + " road" },
+  ];
+  if (m.seasonalUsed) list.push({ weight: w.persist * m.persistTerm, text: pct(1 - m.seasonalShare) + " stayed non-vegetated through Apr-Jul 2025" });
+  return list.filter(d => d.weight > 0.005).sort((a, b) => b.weight - a.weight);
+}
+
+export function explain(site: Candidate, total: number, period1: string, period2: string) {
+  const m = site.metrics, a = site.areaM2;
+  const type = changeType(m, a), conf = confidence(m, a);
+  const top = drivers(m, a).slice(0, 3).map(d => d.text);
+  const facts: string[] = [];
+  if (m.ndvi2023 >= 0.5 && m.ndvi2025 < 0.35) facts.push("expansion into land that was vegetated in 2023 (NDVI " + m.ndvi2023.toFixed(2) + " to " + m.ndvi2025.toFixed(2) + ")");
+  if (m.roadDistanceM > 2000) facts.push("over 2 km from trunk/primary/secondary roads");
+  const lowered: string[] = [];
+  if (m.seasonalUsed && m.seasonalPenalty) lowered.push(pct(m.seasonalShare) + " of the area was green earlier in 2025 (likely harvest)");
+  if (!m.seasonalUsed && m.agriPenalty) lowered.push("green-to-bare-soil pattern without structure evidence (possible harvest)");
+  const priorityReason = "Rank " + site.rank + " of " + total + ": " + ha(a) + " of " + typeLabel[type] + ", " + conf + " confidence. " +
+    "Ranked mainly for: " + (top.length ? top.join("; ") : "small change signal") + "." +
+    (facts.length ? " Context: " + facts.join("; ") + "." : "") +
+    (lowered.length ? " Ranked lower because " + lowered.join("; ") + "." : "");
+
+  const observed: Record<ChangeType, string> = {
+    building_footprint: "A large share of pixels turned bright and non-soil-like, consistent with new roofs, concrete or foundations (or dry compacted ground).",
+    paved_surface: "Part of the site turned bright and non-soil-like, consistent with paving, compacted yards or access roads.",
+    earthworks: "Vegetation or soil replaced by bare, brighter ground, consistent with clearing or grading.",
+    road: "Narrow elongated change, consistent with a new or widened road, track or utility corridor.",
+    other: "Mixed surface change without a dominant construction signature.",
+  };
+  const caveats: string[] = [];
+  if (m.dVis < 0) caveats.push("surface darkened: possible demolition, regrading, wet soil or shadow, not necessarily a new build");
+  if (m.seasonalUsed && m.seasonalShare >= 0.5) caveats.push("much of the site was green in Apr-Jul 2025, so this may be seasonal harvest or very recent clearing");
+  if (!m.seasonalUsed && m.agriPenalty) caveats.push("green-to-bare-soil without structure evidence may be seasonal harvest or ploughing");
+  if (a > 500_000) caveats.push("very large connected zone that may merge several plots; inspect the brightest parts first");
+  if (type === "building_footprint" || type === "paved_surface") caveats.push("bright surfaces can also be dry compacted ground, greenhouse film or stored materials");
+  if (!caveats.length) caveats.push("physical change only; confirm with high-resolution imagery or a site visit");
+  const evidence = "Sentinel-2 L2A " + period1 + " vs " + period2 + (m.seasonalUsed ? " plus clear Apr-Jul 2025 scenes (avg " + m.seasonalObsMean.toFixed(0) + " looks per pixel)" : "") + ". " +
+    "Mean NDVI " + m.ndvi2023.toFixed(2) + " to " + m.ndvi2025.toFixed(2) + ", NDBI change " + f2(m.ndbiChange) +
+    ", visible reflectance change " + f2(m.dVis) + ", BSI 2025 " + m.bsi2025.toFixed(2) +
+    (m.seasonalUsed && m.seasonalMaxNdvi !== null ? ", Apr-Jul 2025 max NDVI " + m.seasonalMaxNdvi.toFixed(2) : "") + ". " +
+    observed[type] + " Caveat: " + caveats.slice(0, 2).join("; ") + ".";
+
+  return { priorityReason, evidence, changeType: type, confidence: conf, sensorsUsed: "S2" as const };
+}

@@ -88,3 +88,11 @@ export function distanceToLines(point: Position, lines: Ring[]): number {
   }
   return best;
 }
+
+export function perimeterOf(polygons: MultiPolygon): number {
+  let total = 0;
+  for (const polygon of polygons) for (const ring of polygon) {
+    for (let i = 1; i < ring.length; i++) total += Math.hypot(ring[i][0] - ring[i - 1][0], ring[i][1] - ring[i - 1][1]);
+  }
+  return total;
+}

@@ -53,7 +53,15 @@ export type SiteMetrics = {
   seasonalMaxNdvi: number | null;
   persistTerm: number;
   seasonalPenalty: number;
+  seasonalObsMean: number;
+  ndbiChange: number;
+  perimeterM: number;
+  widthM: number;
+  lengthM: number;
 };
+
+export type ChangeType = "building_footprint" | "paved_surface" | "earthworks" | "road" | "other";
+export type Confidence = "high" | "medium" | "uncertain";
 
 export type Candidate = {
   id: string;
@@ -66,6 +74,9 @@ export type Candidate = {
   priorityReason: string;
   evidence: string;
   status: "requires_review";
+  changeType: ChangeType;
+  confidence: Confidence;
+  sensorsUsed: "S2" | "S2+S1";
   metrics: SiteMetrics;
 };
 
@@ -73,12 +84,15 @@ export type Reference = {
   id: string;
   label: "construction_change" | "unchanged" | "uncertain";
   position: Position;
+  stratum: string;
 };
 
 export type Validation = Reference & {
   flagged: boolean;
   category: Category;
   siteId: string | null;
+  siteRank: number | null;
+  distanceM: number;
 };
 
 export type Run = {

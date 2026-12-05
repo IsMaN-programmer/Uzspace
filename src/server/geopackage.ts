@@ -107,17 +107,20 @@ export function writeCandidates(file: string, referenceGpkg: string, sites: Cand
         FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys(srs_id));
       CREATE TABLE candidate_sites (fid INTEGER PRIMARY KEY AUTOINCREMENT, geom MULTIPOLYGON NOT NULL,
         site_id TEXT NOT NULL UNIQUE, area_m2 REAL NOT NULL, priority_rank INTEGER NOT NULL, status TEXT NOT NULL,
-        priority_reason TEXT NOT NULL, evidence_note TEXT NOT NULL);
+        priority_reason TEXT NOT NULL, evidence_note TEXT NOT NULL, change_type TEXT NOT NULL, confidence TEXT NOT NULL,
+        sensors_used TEXT NOT NULL, priority_score REAL NOT NULL);
     `);
     const insertCrs = target.prepare("INSERT INTO gpkg_spatial_ref_sys VALUES (?, ?, ?, ?, ?, ?)");
     for (const row of srs) insertCrs.run(row.srs_name, row.srs_id, row.organization, row.organization_coordsys_id, row.definition, row.description);
     const b = sites.length ? boundsOf(sites.flatMap(site => site.polygons)) : [null, null, null, null];
     target.prepare("INSERT INTO gpkg_contents(table_name,data_type,identifier,min_x,min_y,max_x,max_y,srs_id) VALUES ('candidate_sites','features','candidate_sites',?,?,?,?,32642)").run(...b);
     target.exec("INSERT INTO gpkg_geometry_columns VALUES ('candidate_sites','geom','MULTIPOLYGON',32642,0,0)");
-    const insert = target.prepare("INSERT INTO candidate_sites(geom,site_id,area_m2,priority_rank,status,priority_reason,evidence_note) VALUES (?,?,?,?,?,?,?)");
+    const insert = target.prepare("INSERT INTO candidate_sites(geom,site_id,area_m2,priority_rank,status,priority_reason,evidence_note," +
+      "change_type,confidence,sensors_used,priority_score) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
     for (const site of sites) {
       if (areaOf(site.polygons) < 1) throw new Error("Invalid exported candidate area");
-      insert.run(encodePolygons(site.polygons), site.id, site.areaM2, site.rank, site.status, site.priorityReason, site.evidence);
+      insert.run(encodePolygons(site.polygons), site.id, site.areaM2, site.rank, site.status, site.priorityReason, site.evidence,
+        site.changeType, site.confidence, site.sensorsUsed, Math.round(site.metrics.score * 10000) / 10000);
     }
     target.exec("COMMIT");
   } finally {

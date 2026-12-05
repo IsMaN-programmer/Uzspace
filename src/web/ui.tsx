@@ -86,6 +86,10 @@ export function SiteDetails({ dataset, site, action, label, icon = "locate" }: {
         <div><dt>Area</dt><dd>{number(site.areaM2)} m²</dd></div>
         <div><dt>Priority</dt><dd>#{site.rank}</dd></div>
         <div><dt>Location</dt><dd>{coordinates(site.location)}</dd></div>
+        <div><dt>Change type</dt><dd>{site.changeType?.replaceAll("_", " ") ?? "—"}</dd></div>
+        <div><dt>Confidence</dt><dd>{site.confidence ?? "—"}</dd></div>
+        <div><dt>Periods</dt><dd>{dataset.beforeDate} → {dataset.afterDate}</dd></div>
+        <div><dt>Sensors</dt><dd>{site.sensorsUsed ?? "S2"}</dd></div>
       </dl>
       <Thumbnails dataset={dataset} bounds={site.bounds} />
       <h3>Priority reason</h3>
