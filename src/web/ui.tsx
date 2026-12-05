@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { Bounds, Candidate, DatasetInfo, MultiPolygon, Position } from "../shared/model.js";
+import { approvalText, type Bounds, type Candidate, type DatasetInfo, type MultiPolygon, type Position } from "../shared/model.js";
 
 const sheetWidth = 1448;
 const sheetHeight = 1086;
@@ -110,6 +110,11 @@ export function SiteDetails({ dataset, site, action, label, icon = "locate" }: {
           site.metrics.s1VvChange.toFixed(1)} dB{site.metrics.radarConfirmed ? " · structure signal" : ""}</dd></div>}
       </dl>
       <Thumbnails dataset={dataset} polygons={site.polygons} bounds={site.bounds} />
+      {site.approval && <div className="approval-check">
+        <h3>Approval check <span className="synthetic-tag">SYNTHETIC demo</span></h3>
+        <p>{approvalText(site.approval)}</p>
+        <p className="muted">Demo records, not real. A match or a missing record never changes the status: requires review.</p>
+      </div>}
       {site.hotspots && site.hotspots.length > 0 && <>
         <h3>Inspect first</h3>
         <ol className="hotspots">{site.hotspots.map(h => <li key={h.rank}>

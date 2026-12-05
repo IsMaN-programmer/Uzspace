@@ -29,6 +29,7 @@ All files are in `outputs/` and share the same `site_id`s.
 | `summary_metrics.csv` | Template rows: site count, total area in m² and ha, the 5 diagnostic counts; plus `review_hotspots_count` |
 | `review_queue.csv` | All 5,758 sites. Template columns in order (`site_id, lat, lon, area_m2, period_1, period_2, priority_rank, priority_reason, status, evidence_note`), then `change_type, confidence, sensors_used, priority_score` and the metrics behind the score, including `s1_vv_change_db`, `radar_confirmed` and `hotspot_count` |
 | `review_hotspots.csv` | Where to start inside large sites: up to 5 hotspots per site of 10 ha or more, with `site_id, site_rank, hotspot, lat, lon, area_m2, bright_non_soil_share, not_crop_cycle_share, s1_vv_change_db, signals`. Guidance only; the site polygons are unchanged |
+| `approval_matching_SYNTHETIC.csv` | **Optional demo with SYNTHETIC records, not real.** One row per site: `site_id, priority_rank, data_label (SYNTHETIC), synthetic_match, synthetic_overlap_share, synthetic_record_ids, note, status`. Never changes status, rank or any metric (see section 8) |
 | `review_queue.geojson` | Same queue with polygons, WGS 84 |
 | `candidate_sites.gpkg` | All site polygons, EPSG:32642, with `site_id, area_m2, priority_rank, status, priority_reason, evidence_note, change_type, confidence, sensors_used, priority_score` |
 | `validation_results.csv` | One row per validation point: `point_id, suggested_label, model_output, category`, then `site_id, site_rank, distance_to_nearest_site_m, stratum` |
@@ -166,6 +167,17 @@ The brief's 8-connected rule makes a large connected change zone one site: the N
 
 Result: 228 hotspots in 82 large sites. In CHG-274 the 5 hotspots (6.8 to 17.7 ha) sit on or next to the new building blocks and road crossings visible in 2025, with radar +3.7 to +4.5 dB, although the site as a whole has a radar median of −1.4 dB because most of it is freshly graded bare ground. The 80 large sites without a hotspot have a median crop-cycle share of 1.00 and a median radar change of −2.6 dB; their note says so, which suggests field-level change rather than construction. A visual check of 3 large sites with hotspots (CHG-014, CHG-073, CHG-209) and the 3 highest-ranked without (CHG-1214, CHG-1399, CHG-1427) found construction or clearing at every hotspot and crop fields in all three sites without one (a visual check, not official labels). The hotspot parameters (10 ha, 500 m², 2 of 3, top 5) are design choices, not fitted to any reference point.
 
+### 8. Approval check (optional extension, SYNTHETIC records only)
+The data pack has no approval records, so this is a **workflow demonstration with SYNTHETIC records**, as the brief allows. The records are labelled SYNTHETIC in the data file, every export row and the app, and they carry no names, owners or cadastral identifiers.
+
+- **Records:** `layers/approvals_SYNTHETIC.gpkg`, 300 polygons made by `scripts/make_synthetic_approvals.py` (fixed seed). 120 are drawn around a random sample of candidate sites so that every match state appears in the demo; 180 are placed at random next to local roads, independent of the detection (117 of them overlap no candidate site: approved areas with no detected change). About 15% are issued after the second image date. See `layers/README.md`.
+- **Check:** the share of each site covered by records valid between the two image dates (issued on or before 16 Aug 2025, still valid on 17 Aug 2023):
+  - `covered`: 80% or more of the site (78 sites)
+  - `partial`: 5% to 80% (89 sites)
+  - `outside_period`: overlapped only by records not valid in that window (24 sites)
+  - `none`: no record (5,567 sites)
+- **Guardrails:** the result is context for the officer and nothing else. It never changes `status` (always `requires_review`), the rank, the score or any submission metric, and "no matching record" is never shown or exported as unpermitted. In the app it is a layer that is off by default (with a "SYNTHETIC … not real records" banner), a dashed "Approval check · SYNTHETIC demo" box in the site panel, and a queue filter. With real records, the same check would read an official file in place of the synthetic one.
+
 ## Parameters and how they were chosen
 
 No threshold, MMU or weight was set using the 26 validation points.
@@ -244,7 +256,7 @@ Matching follows the brief: a point counts as flagged if it is inside a candidat
 
   Detection counts are unchanged except for removed water sites. A "structure" detection gate, designed after reviewing the validation misses, was tested and **rejected** because it added about 1,800 noisy sites and 2 false positives. It survives only as a ranking attribute and changes no validation count.
 - **v2.1:** threshold sensitivity analysis (`scripts/sensitivity.py`, `docs/sensitivity.csv`). Sentinel-1 per-track VV/VH change (Copernicus Data Space, openEO) as ranking and confidence evidence; `sensors_used = S2+S1`; radar values in reasons, evidence notes and the app. Detection and the 26-point counts are unchanged. The first Sentinel-1 attempt, mixing tracks in one composite, was replaced by the per-track change. The pre-radar version is tagged `v2-before-s1`.
-- **v2.2 (this version):** review hotspots inside sites of 10 ha or more (`src/server/hotspots.ts`, `outputs/review_hotspots.csv`, `hotspot_count`, "Inspect first" in evidence notes, numbered markers and an "Inspect first" list in the app). App fixes: the before/after divider reaches both edges, sites on the image edge can be centred, the site tag stays inside the map, and a run saved by an older method version is not reopened. Detection, polygons, ranks and the 26-point counts are unchanged.
+- **v2.2 (this version):** review hotspots inside sites of 10 ha or more (`src/server/hotspots.ts`, `outputs/review_hotspots.csv`, `hotspot_count`, "Inspect first" in evidence notes, numbered markers and an "Inspect first" list in the app). App fixes: the before/after divider reaches both edges, sites on the image edge can be centred, the site tag stays inside the map, and a run saved by an older method version is not reopened. Optional approval-check demo with SYNTHETIC records (`src/server/approvals.ts`, `scripts/make_synthetic_approvals.py`, `outputs/approval_matching_SYNTHETIC.csv`, app layer, panel and queue filter). Review queue pagination (first/last, page box, rows per page). Detection, polygons, ranks and the 26-point counts are unchanged.
 
 ## AI disclosure
 - Claude (Anthropic, via claude.ai) was used to review the solution against the brief, to inspect imagery and outputs, to design and write the v2 code changes (ranking, seasonal layers, explanations, previews, geometry fixes), and to draft this README.
@@ -258,11 +270,11 @@ Matching follows the brief: a point counts as flagged if it is inside a candidat
 
 ## Repository layout
 ```
-src/server/   analysis.ts (detection, scoring), explain.ts (reasons, labels), hotspots.ts, seasonal.ts, export.ts, preview.ts, geometry.ts
+src/server/   analysis.ts (detection, scoring), explain.ts (reasons, labels), hotspots.ts, approvals.ts (SYNTHETIC demo), seasonal.ts, export.ts, preview.ts, geometry.ts
 src/web/      React UI (map, queue, validation, export)
 src/electron/ desktop shell
-scripts/      fetch_seasonal_ndvi.py (seasonal layers), fetch_s1_backscatter.py (radar layer), sensitivity.py, requirements.txt
+scripts/      fetch_seasonal_ndvi.py (seasonal layers), fetch_s1_backscatter.py (radar layer), sensitivity.py, make_synthetic_approvals.py, requirements.txt
 docs/         sensitivity.csv
-layers/       seasonal NDVI and Sentinel-1 change layers (derived, committed)
+layers/       seasonal NDVI and Sentinel-1 change layers (derived), SYNTHETIC approval records (demo), all committed
 outputs/      submission files
 ```

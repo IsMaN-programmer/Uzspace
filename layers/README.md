@@ -1,4 +1,8 @@
-# Seasonal NDVI layers
+# Derived layers
+
+Seasonal NDVI and Sentinel-1 change layers, plus SYNTHETIC approval records for the optional demo (last section).
+
+## Seasonal NDVI layers
 
 Two derived layers used by LandWatch for **ranking only** (detection does not change). Both are optional: without them the pipeline falls back to its two-date score.
 
@@ -30,3 +34,17 @@ Contains modified Copernicus Sentinel data (2025, 2026).
 ## Sentinel-1 change layer
 
 `s1_change_2023_2025.tif` (int16, same grid): band 1 = VV change 2025 - 2023 in dB × 100, band 2 = VH change, band 3 = number of tracks. Built by `scripts/fetch_s1_backscatter.py` on the Copernicus Data Space Ecosystem (openEO): Sentinel-1 GRD IW, calibrated sigma0, temporal median 15 July to 15 September of each year, change computed per relative orbit (ascending 71 and 173, descending 78 and 151) and averaged. Used for ranking and confidence only: a site median rise of at least +2 dB confirms new structures. Contains modified Copernicus Sentinel data (2023, 2025).
+
+## SYNTHETIC approval records (optional extension, demo data only)
+
+`approvals_SYNTHETIC.gpkg` (layer `approvals_SYNTHETIC`, EPSG:32642) holds 300 **SYNTHETIC** construction-approval records made by `scripts/make_synthetic_approvals.py` (fixed seed 2026). They are **not real records**: the challenge supplies none, and the brief allows synthetic records for a workflow demonstration only. Every record has `data_label = SYNTHETIC`; there are no names, owners or cadastral identifiers.
+
+- Fields: `record_id` (SYN-0001 …), `data_label`, `record_type`, `approved_use`, `issued`, `valid_until`, `generator`, polygon.
+- `generator` says how each record was made: `demo_cover` / `demo_partial` (120 records drawn around a random sample of candidate sites, half from the top 500, so the demo shows every match state) or `background` (180 records placed at random next to OSM residential, tertiary and unclassified roads, independent of the detection). About 15% are issued after 16 Aug 2025.
+- The validation and development points are not used.
+
+The check never changes status (always `requires_review`), rank, score or any submission metric, and a missing or unmatched record is never evidence that a site is unpermitted. Delete the file to switch the check off.
+
+```bash
+python3 scripts/make_synthetic_approvals.py data/new-tashkent outputs/candidate_sites.gpkg
+```

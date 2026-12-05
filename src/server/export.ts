@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import type { DatasetInfo, Run } from "../shared/model.js";
+import { approvalText, type DatasetInfo, type Run } from "../shared/model.js";
 import { sources } from "./dataset.js";
 import { writeCandidates } from "./geopackage.js";
 import { lonLat } from "./geometry.js";
@@ -65,6 +65,13 @@ export async function exportRun(directory: string, dataset: DatasetInfo, run: Ru
         ...Object.values(extra(site))]),
     ]);
     // Review hotspots inside large sites (guidance only; the site polygons are unchanged).
+    // Optional extension: check against SYNTHETIC approval records (demo data, not real records).
+    const approvalsCsv = run.approvals ? csv([
+      ["site_id", "priority_rank", "data_label", "synthetic_match", "synthetic_overlap_share", "synthetic_record_ids", "note", "status"],
+      ...run.sites.map(site => [site.id, site.rank, "SYNTHETIC", site.approval?.match ?? "none", (site.approval?.share ?? 0).toFixed(3),
+        site.approval?.ids.join(" ") ?? "", (site.approval ? approvalText(site.approval) : "No SYNTHETIC record overlaps the site.") +
+          " Demo data only; status stays requires_review.", site.status]),
+    ]) : null;
     const hotspotsCsv = csv([
       ["site_id", "site_rank", "hotspot", "lat", "lon", "area_m2", "bright_non_soil_share", "not_crop_cycle_share", "s1_vv_change_db", "signals"],
       ...run.sites.flatMap(site => (site.hotspots ?? []).map(h => [site.id, site.rank, h.rank, h.location[1].toFixed(6), h.location[0].toFixed(6),
@@ -90,6 +97,7 @@ export async function exportRun(directory: string, dataset: DatasetInfo, run: Ru
       writeFile(join(stage, "review_queue.geojson"), JSON.stringify(queue) + "\n", "utf8"),
       writeFile(join(stage, "review_queue.csv"), queueCsv, "utf8"),
       writeFile(join(stage, "review_hotspots.csv"), hotspotsCsv, "utf8"),
+      ...(approvalsCsv ? [writeFile(join(stage, "approval_matching_SYNTHETIC.csv"), approvalsCsv, "utf8")] : []),
     ]);
     writeCandidates(join(stage, "candidate_sites.gpkg"), join(dataset.path, sources.boundary), run.sites);
     if (await stat(output).then(() => true).catch(error => {

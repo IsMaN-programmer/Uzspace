@@ -51,7 +51,7 @@
     "extraResources": [
       { "from": "data/new-tashkent", "to": "dataset" },
       { "from": ".pack-preview", "to": "preview" },
-      { "from": "layers", "to": "layers", "filter": ["*.tif"] }
+      { "from": "layers", "to": "layers", "filter": ["*.tif", "*.gpkg"] }
     ],
     "npmRebuild": false,
     "win": { "target": "nsis", "icon": "build/icon.ico", "signExecutable": false },

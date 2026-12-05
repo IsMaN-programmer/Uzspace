@@ -86,6 +86,29 @@ export type Hotspot = {
   signals: string;
 };
 
+// OPTIONAL EXTENSION with SYNTHETIC demo records only (no real approval records exist in the pack).
+// Never changes status, rank or score; a missing record is never evidence of anything.
+export type ApprovalRecord = { id: string; use: string; issued: string; validUntil: string; polygons: MultiPolygon; bounds: Bounds };
+export type ApprovalMatch = "covered" | "partial" | "outside_period" | "none";
+export type ApprovalCheck = { match: ApprovalMatch; share: number; ids: string[] };
+
+export const approvalLabels: Record<ApprovalMatch, string> = {
+  covered: "Covered by a SYNTHETIC record",
+  partial: "Partly covered by a SYNTHETIC record",
+  outside_period: "SYNTHETIC record outside the period",
+  none: "No matching SYNTHETIC record",
+};
+
+export function approvalText(check: ApprovalCheck) {
+  const pct = Math.round(check.share * 100) + "%", ids = check.ids.join(", ");
+  switch (check.match) {
+    case "covered": return "SYNTHETIC record " + ids + " covers " + pct + " of the site.";
+    case "partial": return "SYNTHETIC record " + ids + " covers only " + pct + " of the site.";
+    case "outside_period": return "SYNTHETIC record " + ids + " overlaps " + pct + " of the site but was not valid between the two image dates.";
+    default: return "No SYNTHETIC record overlaps the site.";
+  }
+}
+
 export type Candidate = {
   id: string;
   rank: number;
@@ -101,6 +124,7 @@ export type Candidate = {
   confidence: Confidence;
   sensorsUsed: "S2" | "S2+S1";
   hotspots?: Hotspot[];
+  approval?: ApprovalCheck;
   metrics: SiteMetrics;
 };
 
@@ -120,7 +144,7 @@ export type Validation = Reference & {
 };
 
 // Bump when the method changes, so the app does not reopen a run made by older code.
-export const METHOD_VERSION = "2.2";
+export const METHOD_VERSION = "2.2.1";
 
 export type Run = {
   id: string;
@@ -133,6 +157,7 @@ export type Run = {
   minimumAreaM2: number;
   seasonal: { mode: "exclude" | "rank"; file: string; excludedPixels: number; followupFile: string | null } | null;
   radarFile?: string | null;
+  approvals?: { file: string; records: ApprovalRecord[] } | null;
 };
 
 export type Step = "Reading local dataset" | "Comparing images" | "Grouping candidate sites" | "Checking reference points" | "Saving results";

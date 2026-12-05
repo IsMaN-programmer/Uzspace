@@ -4,14 +4,15 @@ import { contains } from "../server/geometry.js";
 import type { Bounds, Candidate, DatasetInfo, MultiPolygon, Position, Run, Validation } from "../shared/model.js";
 import { date, Icon, number, previewUrl } from "./ui.js";
 
-export type Layer = "boundary" | "sites" | "roads" | "buildings";
+export type Layer = "boundary" | "sites" | "roads" | "buildings" | "approvals";
 export type Layers = Record<Layer, boolean>;
 export type Focus = { point: Position; bounds?: Bounds; reference?: Validation };
 
-export function LayerPanel({ layers, toggle }: { layers: Layers; toggle: (name: Layer) => void }) {
+export function LayerPanel({ layers, toggle, synthetic = false }: { layers: Layers; toggle: (name: Layer) => void; synthetic?: boolean }) {
   const rows = [
     { key: "boundary", name: "Pilot boundary", icon: "boundary" }, { key: "sites", name: "Candidate sites", icon: "layers" },
     { key: "roads", name: "Roads", icon: "roads" }, { key: "buildings", name: "Buildings", icon: "buildings" },
+    ...(synthetic ? [{ key: "approvals", name: "SYNTHETIC approvals", icon: "layers" }] as const : []),
   ] as const;
   return <aside className="layers">
     <div className="pane-title">Layers</div>
@@ -123,6 +124,18 @@ export function MapSurface({ dataset, ready, run, selected, focus, layers, onSel
       ctx.lineWidth = 1.5; ctx.stroke();
       ctx.setLineDash([]);
     }
+    // Optional extension: SYNTHETIC approval records (demo data, not real records).
+    if (layers.approvals && run?.approvals) {
+      ctx.setLineDash([5, 3]);
+      for (const record of run.approvals.records) {
+        const [left, top] = toScreen([record.bounds[0], record.bounds[3]]), [right, bottom] = toScreen([record.bounds[2], record.bounds[1]]);
+        if (left > size.width || top > size.height || right < 0 || bottom < 0) continue;
+        trace(record.polygons);
+        ctx.fillStyle = "#c026d322"; ctx.fill("evenodd");
+        ctx.strokeStyle = "#a21caf"; ctx.lineWidth = 1.5; ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
     if (layers.sites) {
       for (const site of run?.sites ?? []) {
         if (selected?.id === site.id) continue;
@@ -190,13 +203,13 @@ export function MapSurface({ dataset, ready, run, selected, focus, layers, onSel
   // Sharp Sentinel-2 pixels once each covers 2+ screen pixels; smooth when zoomed out (avoids aliasing).
   const position = { width: grid.width, height: grid.height, transform: "translate(" + px + "px," + py + "px) scale(" + scale + ")",
     imageRendering: scale >= 2 ? "pixelated" as const : "auto" as const };
-  // With hotspots, the site tag moves to the top edge of the site so it never covers a numbered marker.
+  // The site tag sits on the top edge of the site's bounding box, so it never covers the site or a hotspot marker.
   const hotspots = selected && !focus?.reference ? selected.hotspots ?? [] : [];
   // The divider can reach both edges; its handle stays fully inside the map.
   const splitX = split / 100 * size.width;
   const handleNudge = Math.max(0, 17 - splitX) - Math.max(0, splitX - (size.width - 17));
   const tag = selected && !focus?.reference
-    ? toScreen(hotspots.length ? [selected.projectedPoint[0], selected.bounds[3]] : selected.projectedPoint) : null;
+    ? toScreen(hotspots.length ? [selected.projectedPoint[0], selected.bounds[3]] : [selected.bounds[2], selected.bounds[3]]) : null;
   const scaleWidth = [50, 100, 200, 500, 1000, 2000, 5000, 10000].filter(m => m * scale / grid.pixel <= 112).at(-1) ?? 20;
   const scaleText = scaleWidth >= 1000 ? number(scaleWidth / 1000) + " km" : scaleWidth + " m";
   const keySplit = (event: KeyboardEvent) => {
@@ -263,6 +276,7 @@ export function MapSurface({ dataset, ready, run, selected, focus, layers, onSel
         <button aria-pressed={palette === "swir"} className={palette === "swir" ? "on" : ""} onClick={() => setPalette("swir")}
           title="False colour (B12, B08, B04): bare soil pink-red, roofs and concrete white-cyan, vegetation green">SWIR</button>
       </div>
+      {layers.approvals && run?.approvals && <div className="synthetic-banner">SYNTHETIC approval records: demo data, not real records</div>}
       {palette === "swir" && <div className="map-legend">B12·B08·B04 &nbsp;
         <i className="key soil" />bare soil <i className="key hard" />roofs, concrete <i className="key veg" />vegetation</div>}
       <div className="zoom" data-controls>

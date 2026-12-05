@@ -10,6 +10,7 @@ import { decodeGeometry, openReadOnly } from "./geopackage.js";
 import { followupFile, readRadar, readSeasonal, seasonalNoData, type Radar, type Seasonal } from "./seasonal.js";
 import { explain } from "./explain.js";
 import { findHotspots, HOTSPOT_SITE_M2 } from "./hotspots.js";
+import { checkApprovals, readApprovals } from "./approvals.js";
 
 // Re-greening test (optional layer layers/s2_maxndvi_2025_aprjul.tif, max NDVI over clear S2 scenes
 // 2025-04-01..07-31, i.e. the same season but before the 2025-08-16 comparison scene).
@@ -405,6 +406,9 @@ export async function analyze(dataset: DatasetInfo, progress: (step: Step) => vo
   const followup = seasonal ? await readSeasonal(grid, followupFile) : null;
   const radar = await readRadar(grid);
   const { sites, seasonalExcluded } = detect(a, b, qa, qb, dataset, roads, seasonal, followup, radar, mode, progress);
+  // Optional extension: SYNTHETIC approval records (demo only; never changes status, rank or score).
+  const approvals = readApprovals();
+  if (approvals) checkApprovals(sites, approvals.records, dataset.beforeDate, dataset.afterDate);
   progress("Checking reference points");
   const validation = readReferences(dataset.path, split).map(point => checkReference(point, sites));
   progress("Saving results");
@@ -414,6 +418,7 @@ export async function analyze(dataset: DatasetInfo, progress: (step: Step) => vo
     seasonal: seasonal && mode !== "off" ? { mode, file: seasonal.path, excludedPixels: seasonalExcluded,
       followupFile: followup?.path ?? null } : null,
     radarFile: radar?.path ?? null,
+    approvals: approvals ? { file: approvals.path, records: approvals.records } : null,
     areaM2: Math.round(sites.reduce((sum, site) => sum + site.areaM2, 0) * 100) / 100,
   };
 }
