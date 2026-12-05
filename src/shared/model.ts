@@ -63,6 +63,12 @@ export type SiteMetrics = {
   perimeterM: number;
   widthM: number;
   lengthM: number;
+  radarUsed: boolean;
+  s1VvChange: number | null;
+  s1VhChange: number | null;
+  radarConfirmed: boolean;
+  radarTerm: number;
+  seasonalPenaltyApplied: number;
 };
 
 export type ChangeType = "building_footprint" | "paved_surface" | "earthworks" | "road" | "other";
@@ -109,6 +115,7 @@ export type Run = {
   areaM2: number;
   minimumAreaM2: number;
   seasonal: { mode: "exclude" | "rank"; file: string; excludedPixels: number; followupFile: string | null } | null;
+  radarFile?: string | null;
 };
 
 export type Step = "Reading local dataset" | "Comparing images" | "Grouping candidate sites" | "Checking reference points" | "Saving results";

@@ -6,7 +6,7 @@ import { matchDistance, minimumArea, type Candidate, type DatasetInfo, type Grid
 import { areaOf, boundsOf, contains, distanceToBounds, distanceToLines, lonLat, perimeterOf, separateTouchingRings, withinDistance } from "./geometry.js";
 import { readRaster, readReferences, sources } from "./dataset.js";
 import { decodeGeometry, openReadOnly } from "./geopackage.js";
-import { followupFile, readSeasonal, seasonalNoData, type Seasonal } from "./seasonal.js";
+import { followupFile, readRadar, readSeasonal, seasonalNoData, type Radar, type Seasonal } from "./seasonal.js";
 import { explain } from "./explain.js";
 
 // Re-greening test (optional layer layers/s2_maxndvi_2025_aprjul.tif, max NDVI over clear S2 scenes
@@ -28,6 +28,12 @@ const SEASONAL_EXCLUDE = 6000, SEASONAL_GREEN = 5000, SEASONAL_MIN_OBS = 2;
 // The next season does separate them: a pixel green (max NDVI >= 0.50) in BOTH Apr-Jul 2025 and
 // Apr-Jul 2026 is still in a crop/vegetation cycle (cropCycleShare); a pixel that did not return to
 // vegetation in 2026 after its 2025 change stayed cleared or built. Ranking only; detection unchanged.
+// Radar (optional layer layers/s1_change_2023_2025.tif, Sentinel-1 VV change 2025-2023 per same-geometry
+// track, averaged): new buildings add double-bounce, so VV rises. RADAR_RISE_DB (+2 dB) on the site median:
+// audited top-20 construction sites have a median of +2.2 dB, crop-cycle sites -1.0 dB (only 1.0% reach
+// +2 dB), and the 95th percentile of a 5x5 background median is +2.1 dB. Sites under RADAR_MIN_PX pixels
+// are too small for a stable radar median. Drops are not used: harvest also lowers VV. Ranking only.
+const RADAR_RISE_DB = 2, RADAR_MIN_PX = 20;
 type SeasonalMode = "exclude" | "rank" | "off";
 function seasonalMode(): SeasonalMode {
   const mode = process.env.LANDWATCH_SEASONAL_MODE ?? "rank";
@@ -37,6 +43,11 @@ function seasonalMode(): SeasonalMode {
 
 function ratio(left: number, right: number) {
   return (left - right) / (left + right || 1);
+}
+
+function median(values: number[]) {
+  const sorted = [...values].sort((x, y) => x - y), mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
 function quality(value: number) {
@@ -193,7 +204,7 @@ function signed(number: number) {
 }
 
 function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, dataset: DatasetInfo, roads: Road[],
-    seasonal: Seasonal | null, followup: Seasonal | null, mode: SeasonalMode, progress: (step: Step) => void) {
+    seasonal: Seasonal | null, followup: Seasonal | null, radar: Radar | null, mode: SeasonalMode, progress: (step: Step) => void) {
   const grid = dataset.grid;
   const { mask, structureFired, seasonalExcluded } = signals(a, b, qa, qb, dataset, seasonal, mode === "exclude");
   progress("Grouping candidate sites");
@@ -206,6 +217,7 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
     let ndvi23Sum = 0, ndvi25Sum = 0, ndbiChange = 0, brightnessChange = 0, dVisSum = 0, bsi25Sum = 0, structureCount = 0;
     let seasonalSeen = 0, seasonalGreen = 0, seasonalSum = 0, seasonalObs = 0;
     let followSeen = 0, followGreen = 0, followSum = 0, cycleCount = 0, clearedCount = 0;
+    const vvValues: number[] = [], vhValues: number[] = [];
     const enqueue = (p: number) => {
       if (mask[p]) { mask[p] = 0; queue[tail++] = p; }
     };
@@ -214,6 +226,10 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
       const p = queue[next], c = p % grid.width, r = (p - c) / grid.width, i = p * 6;
       sumC += c + 0.5;
       sumR += r + 0.5;
+      if (radar && radar.tracks[p] > 0 && radar.vv[p] !== seasonalNoData) {
+        vvValues.push(radar.vv[p] / 100);
+        if (radar.vh[p] !== seasonalNoData) vhValues.push(radar.vh[p] / 100);
+      }
       sumCC += (c + 0.5) ** 2;
       sumRR += (r + 0.5) ** 2;
       sumCR += (c + 0.5) * (r + 0.5);
@@ -309,7 +325,19 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
     const seasonalPenalty = followupUsed ? (cropCycleShare >= 0.5 ? 1 : 0) : seasonalUsed && seasonalShare >= 0.5 ? 1 : 0;
     // Without the layer the original two-date score is kept unchanged; with it, direct seasonal
     // evidence replaces the two-date agriPenalty heuristic.
-    const score = seasonalUsed
+    // Radar: site medians of the VV/VH change; used when it covers at least half the site.
+    const radarUsed = Boolean(radar) && vvValues.length >= 0.5 * tail;
+    const s1VvChange = radarUsed ? median(vvValues) : null;
+    const s1VhChange = radarUsed && vhValues.length ? median(vhValues) : null;
+    const radarConfirmed = s1VvChange !== null && tail >= RADAR_MIN_PX && s1VvChange >= RADAR_RISE_DB;
+    // radarTerm: 0 at <= 0 dB, 1 at >= +4 dB (double the confirmation level).
+    const radarTerm = s1VvChange !== null && tail >= RADAR_MIN_PX ? clamp(s1VvChange / 4, 0, 1) : 0;
+    // A site green in both springs is not penalised when radar confirms a structure (e.g. a building
+    // among gardens, like dev point DEV-01).
+    const penalty = radarConfirmed ? 0 : seasonalPenalty;
+    const score = seasonalUsed && radarUsed
+      ? 0.25 * structTerm + 0.20 * sizeTerm + 0.10 * brightTerm + 0.15 * roadTerm + 0.15 * persistTerm + 0.15 * radarTerm - 0.30 * penalty
+      : seasonalUsed
       ? 0.30 * structTerm + 0.25 * sizeTerm + 0.15 * brightTerm + 0.15 * roadTerm + 0.15 * persistTerm - 0.30 * seasonalPenalty
       : 0.35 * structTerm + 0.25 * sizeTerm + 0.20 * brightTerm + 0.20 * roadTerm - 0.30 * agriPenalty;
 
@@ -322,8 +350,9 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
         seasonalUsed, seasonalShare, seasonalCoverage, seasonalMaxNdvi, persistTerm, seasonalPenalty,
         seasonalObsMean: seasonalSeen ? seasonalObs / seasonalSeen : 0, ndbiChange: swir,
         followupUsed, cropCycleShare, clearedShare, followupGreenShare, followupMaxNdvi,
-        perimeterM, widthM: areaM2 / lengthM, lengthM },
-      changeType: "other", confidence: "medium", sensorsUsed: "S2",
+        perimeterM, widthM: areaM2 / lengthM, lengthM,
+        radarUsed, s1VvChange, s1VhChange, radarConfirmed, radarTerm, seasonalPenaltyApplied: penalty },
+      changeType: "other", confidence: "medium", sensorsUsed: radarUsed ? "S2+S1" : "S2",
     } });
   }
   const sites = patches.sort((a, b) => b.score - a.score || b.site.areaM2 - a.site.areaM2)
@@ -368,7 +397,8 @@ export async function analyze(dataset: DatasetInfo, progress: (step: Step) => vo
   const mode = seasonalMode();
   const seasonal = mode === "off" ? null : await readSeasonal(grid);
   const followup = seasonal ? await readSeasonal(grid, followupFile) : null;
-  const { sites, seasonalExcluded } = detect(a, b, qa, qb, dataset, roads, seasonal, followup, mode, progress);
+  const radar = await readRadar(grid);
+  const { sites, seasonalExcluded } = detect(a, b, qa, qb, dataset, roads, seasonal, followup, radar, mode, progress);
   progress("Checking reference points");
   const validation = readReferences(dataset.path, split).map(point => checkReference(point, sites));
   progress("Saving results");
@@ -377,6 +407,7 @@ export async function analyze(dataset: DatasetInfo, progress: (step: Step) => vo
     sites, validation, minimumAreaM2: minimumArea,
     seasonal: seasonal && mode !== "off" ? { mode, file: seasonal.path, excludedPixels: seasonalExcluded,
       followupFile: followup?.path ?? null } : null,
+    radarFile: radar?.path ?? null,
     areaM2: Math.round(sites.reduce((sum, site) => sum + site.areaM2, 0) * 100) / 100,
   };
 }

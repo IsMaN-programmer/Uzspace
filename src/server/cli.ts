@@ -27,6 +27,7 @@ try {
         const m = run.sites.find(site => site.id === siteId)?.metrics;
         return { id, label, flagged, siteId, ...(m ? { seasonalShare: +m.seasonalShare.toFixed(3),
           cropCycleShare: m.followupUsed ? +m.cropCycleShare.toFixed(3) : null,
+          s1VvChange: m.s1VvChange === null ? null : +m.s1VvChange.toFixed(2), radarConfirmed: m.radarConfirmed,
           seasonalMaxNdvi: m.seasonalMaxNdvi === null ? null : +m.seasonalMaxNdvi.toFixed(3), score: +m.score.toFixed(3) } : {}) };
       }) } : {}),
     }, null, 2));

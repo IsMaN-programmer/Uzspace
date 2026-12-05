@@ -24,7 +24,8 @@ export async function exportRun(directory: string, dataset: DatasetInfo, run: Ru
       ["metric", "value", "unit", "notes"],
       ["candidate_change_sites_count", run.sites.length, "count", "Minimum mapped area " + run.minimumAreaM2 + " m2" +
         (run.seasonal ? "; ranking uses the Apr-Jul 2025 re-greening layer" + (run.seasonal.followupFile ? " and Apr-Jul 2026 follow-up layer" : "") +
-          " (mode " + run.seasonal.mode + (run.seasonal.mode === "rank" ? ", detection unchanged" : "") + ")" : "")],
+          " (mode " + run.seasonal.mode + (run.seasonal.mode === "rank" ? ", detection unchanged" : "") + ")" : "") +
+        (run.radarFile ? "; Sentinel-1 VV change used as ranking evidence" : "")],
       ["candidate_change_total_area_m2", run.areaM2, "m2", "Computed in EPSG:32642"],
       ["candidate_change_total_area_ha", (run.areaM2 / 10000).toFixed(4), "ha", "Total area divided by 10000"],
       ["diag_supported_detections", count("Supported detection"), "count", "Reference construction_change / flagged"],
@@ -47,6 +48,8 @@ export async function exportRun(directory: string, dataset: DatasetInfo, run: Ru
         priority_score: +m.score.toFixed(4), structure_share: +m.structureShare.toFixed(3),
         seasonal_green_share: m.seasonalUsed ? +m.seasonalShare.toFixed(3) : "",
         crop_cycle_share_2025_2026: m.followupUsed ? +m.cropCycleShare.toFixed(3) : "",
+        s1_vv_change_db: m.radarUsed && m.s1VvChange !== null ? +m.s1VvChange.toFixed(2) : "",
+        radar_confirmed: m.radarUsed ? (m.radarConfirmed ? "yes" : "no") : "",
         ndvi_2023: +m.ndvi2023.toFixed(3), ndvi_2025: +m.ndvi2025.toFixed(3), visible_change: +m.dVis.toFixed(4),
         bsi_2025: +m.bsi2025.toFixed(3), road_distance_m: Math.round(m.roadDistanceM), road_class: m.roadClass ?? "",
       };

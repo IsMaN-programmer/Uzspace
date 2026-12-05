@@ -106,6 +106,8 @@ export function SiteDetails({ dataset, site, action, label, icon = "locate" }: {
         <div><dt>Confidence</dt><dd>{site.confidence ?? "—"}</dd></div>
         <div><dt>Periods</dt><dd>{dataset.beforeDate} → {dataset.afterDate}</dd></div>
         <div><dt>Sensors</dt><dd>{site.sensorsUsed ?? "S2"}</dd></div>
+        {site.metrics?.s1VvChange != null && <div><dt>Radar ΔVV</dt><dd>{(site.metrics.s1VvChange >= 0 ? "+" : "") +
+          site.metrics.s1VvChange.toFixed(1)} dB{site.metrics.radarConfirmed ? " · structure signal" : ""}</dd></div>}
       </dl>
       <Thumbnails dataset={dataset} polygons={site.polygons} bounds={site.bounds} />
       <h3>Priority reason</h3>

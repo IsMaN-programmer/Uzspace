@@ -16,7 +16,22 @@ export function layersDirectory() {
   return process.env.LANDWATCH_LAYERS_DIR ? resolve(process.env.LANDWATCH_LAYERS_DIR) : resolve("layers");
 }
 
+// Optional Sentinel-1 change layer produced by scripts/fetch_s1_backscatter.py:
+// band 1 = VV change 2025-2023 (dB x 100, mean over same-geometry tracks), band 2 = VH change, band 3 = tracks.
+export const radarFile = "s1_change_2023_2025.tif";
+export type Radar = { vv: Int16Array; vh: Int16Array; tracks: Int16Array; path: string };
+
+export async function readRadar(grid: Grid): Promise<Radar | null> {
+  const bands = await readGridLayer(grid, radarFile, 3, "scripts/fetch_s1_backscatter.py");
+  return bands && { vv: bands.data[0], vh: bands.data[1], tracks: bands.data[2], path: bands.path };
+}
+
 export async function readSeasonal(grid: Grid, file = seasonalFile): Promise<Seasonal | null> {
+  const bands = await readGridLayer(grid, file, 2, "scripts/fetch_seasonal_ndvi.py");
+  return bands && { maxNdvi: bands.data[0], observations: bands.data[1], path: bands.path };
+}
+
+async function readGridLayer(grid: Grid, file: string, count: number, script: string): Promise<{ data: Int16Array[]; path: string } | null> {
   const path = join(layersDirectory(), file);
   try {
     if (!(await stat(path)).isFile()) return null;
@@ -30,12 +45,12 @@ export async function readSeasonal(grid: Grid, file = seasonalFile): Promise<Sea
     const [west, north] = image.getOrigin();
     const [dx, dy] = image.getResolution();
     if (image.getWidth() !== grid.width || image.getHeight() !== grid.height || dx !== grid.pixel ||
-        dy !== -grid.pixel || west !== grid.west || north !== grid.north || image.getSamplesPerPixel() !== 2) {
-      throw new Error("The seasonal layer " + path + " does not match the 10 m pilot grid. Regenerate it with scripts/fetch_seasonal_ndvi.py.");
+        dy !== -grid.pixel || west !== grid.west || north !== grid.north || image.getSamplesPerPixel() !== count) {
+      throw new Error("The layer " + path + " does not match the 10 m pilot grid. Regenerate it with " + script + ".");
     }
-    const [maxNdvi, observations] = await image.readRasters({ interleave: false }) as unknown as [Int16Array, Int16Array];
-    if (!(maxNdvi instanceof Int16Array) || !(observations instanceof Int16Array)) throw new Error("Unexpected seasonal layer encoding.");
-    return { maxNdvi, observations, path };
+    const data = await image.readRasters({ interleave: false }) as unknown as Int16Array[];
+    if (!data.every(band => band instanceof Int16Array)) throw new Error("Unexpected encoding in " + path + ".");
+    return { data, path };
   } finally {
     await tiff.close();
   }

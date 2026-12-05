@@ -26,3 +26,7 @@ python3 scripts/fetch_seasonal_ndvi.py --pack data/new-tashkent --start 2026-04-
 `LANDWATCH_SEASONAL_MODE` is `rank` by default. `exclude` (pixels green in spring 2025 are not candidates) was tested and rejected because it dropped development construction point DEV-03. `off` ignores both layers.
 
 Contains modified Copernicus Sentinel data (2025, 2026).
+
+## Sentinel-1 change layer
+
+`s1_change_2023_2025.tif` (int16, same grid): band 1 = VV change 2025 - 2023 in dB × 100, band 2 = VH change, band 3 = number of tracks. Built by `scripts/fetch_s1_backscatter.py` on the Copernicus Data Space Ecosystem (openEO): Sentinel-1 GRD IW, calibrated sigma0, temporal median 15 July to 15 September of each year, change computed per relative orbit (ascending 71 and 173, descending 78 and 151) and averaged. Used for ranking and confidence only: a site median rise of at least +2 dB confirms new structures. Contains modified Copernicus Sentinel data (2023, 2025).
