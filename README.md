@@ -17,7 +17,7 @@ LandWatch is a browser application for reviewing satellite-observed construction
 | Mukhammadjon Nosirov | Presenter | Pitch and Q&A lead; project narrative; slides and 3-minute video; demo script; final submission. |
 | Hayotbek Ashurboyev | Researcher | Detector method: reflectance, brightness and SWIR/NDBI criteria, SCL masking, cropland and September vegetation context; eight development examples; threshold justification; known limitations; data sources and licences. |
 
-## 60-second demo path
+## How to use 
 
 The live site runs the interface and the Online Map. Local analysis still uses the organizer's ZIP or an extracted data folder selected on your device; the scenes are not uploaded.
 
@@ -30,7 +30,7 @@ The live site runs the interface and the Online Map. Local analysis still uses t
 
 ## Use the website
 
-1. Open **Data → Open ZIP** and choose the organizer's data pack archive, or use **Select data folder** and choose the extracted data pack folder. [Challenge 2 Local Data Pack](https://drive.google.com/drive/folders/1KKhV4coDRQB4NyWbzpXTvN5AMxkt22zZ)
+1. Open **Data → Open ZIP** and choose the organizer's data pack archive, or use **Select data folder** and choose the extracted data pack folder.
 2. Drag the divider on **Map** to compare the two acquisition dates. Use **Run analysis** to mark candidates. Use **Review Queue** for site evidence and **Validation** to see the reference points.
 3. Select **Export → Export all** to download a ZIP containing the four competition outputs.
 
