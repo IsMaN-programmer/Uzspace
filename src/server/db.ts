@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { PrismaClient } from "../../generated/prisma/index.js";
 import { join } from "node:path";
-import type { Run } from "../shared/model.js";
+import type { FieldResult, Run } from "../shared/model.js";
 
 export function openHistory(directory: string) {
   const path = join(directory, "landwatch.sqlite");
@@ -29,6 +29,14 @@ export function openHistory(directory: string) {
       await prisma.scan.create({ data: {
         id: run.id, datasetKey: run.datasetKey, createdAt: new Date(run.createdAt), result: JSON.stringify(run),
       } });
+    },
+    async fieldResults(key: string): Promise<FieldResult[]> {
+      const row = await prisma.setting.findUnique({ where: { key: "field:" + key } });
+      return row ? JSON.parse(row.value) as FieldResult[] : [];
+    },
+    async saveFieldResults(key: string, results: FieldResult[]) {
+      const value = JSON.stringify(results);
+      await prisma.setting.upsert({ where: { key: "field:" + key }, create: { key: "field:" + key, value }, update: { value } });
     },
     async datasetPath() {
       return (await prisma.setting.findUnique({ where: { key: "dataset" } }))?.value;

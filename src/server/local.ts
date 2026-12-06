@@ -12,6 +12,7 @@ import type { Request, WorkerMessage } from "./worker.js";
 import { inspectDataset } from "./dataset.js";
 import { openHistory } from "./db.js";
 import { exportRun } from "./export.js";
+import { mergeFieldResults, parseFieldResults } from "./fieldresults.js";
 
 type Paths = { userData: string; data?: string; preview?: string; client: string };
 const previewSchema = z.enum(previewNames);
@@ -20,7 +21,7 @@ const describe = (error: unknown) => error instanceof Error ? error.message : St
 export async function createLocalApp(paths: Paths) {
   await mkdir(paths.userData, { recursive: true });
   const history = openHistory(paths.userData);
-  const state: AppState = { dataset: null, datasetError: null, preview: { status: "loading" }, job: { status: "idle" }, run: null };
+  const state: AppState = { dataset: null, datasetError: null, preview: { status: "loading" }, job: { status: "idle" }, run: null, fieldResults: [] };
   const token = randomBytes(24).toString("hex");
   let address = "";
   let previewDirectory: string | null = null;
@@ -67,6 +68,7 @@ export async function createLocalApp(paths: Paths) {
       if (oldWorker) await oldWorker.terminate();
       state.dataset = data;
       state.run = previous;
+      state.fieldResults = await history.fieldResults(data.key);
       state.datasetError = null;
       state.job = { status: "idle" };
       state.preview = ready ? { status: "ready" } : { status: "loading" };
@@ -157,6 +159,27 @@ export async function createLocalApp(paths: Paths) {
     analysisWorker = worker;
     res.status(202).json({ ok: true });
   });
+  // Field results imported back from the inspection pack. They never change any site's status.
+  api.post("/field-results", express.json({ limit: "20mb" }), async (req, res) => {
+    if (!state.dataset || !state.run) {
+      res.status(409).json({ error: "Run the analysis before importing field results." });
+      return;
+    }
+    try {
+      const { results, notVisited, invalid, unknownSites } = parseFieldResults(req.body, state.run);
+      state.fieldResults = mergeFieldResults(state.fieldResults, results);
+      await history.saveFieldResults(state.dataset.key, state.fieldResults);
+      res.json({ imported: results.length, notVisited, invalid, unknownSites, total: state.fieldResults.length });
+    } catch (error) {
+      res.status(400).json({ error: describe(error) });
+    }
+  });
+  api.delete("/field-results", async (_req, res) => {
+    if (!state.dataset) { res.status(409).json({ error: "No dataset loaded." }); return; }
+    state.fieldResults = [];
+    await history.saveFieldResults(state.dataset.key, []);
+    res.json({ ok: true });
+  });
   api.post("/analysis/cancel", (req, res) => {
     if (state.job.status === "running" && state.job.step === "Saving results") {
       res.status(409).json({ error: "Results are already being saved." });
@@ -180,7 +203,7 @@ export async function createLocalApp(paths: Paths) {
     async exportInto(folder: string) {
       if (!state.dataset || !state.run) throw new Error("Run the analysis before exporting results.");
       const date = new Date().toISOString().replaceAll(":", "-").slice(0, 19);
-      return exportRun(join(folder, "LandWatch-" + date + "-" + randomBytes(2).toString("hex")), state.dataset, state.run);
+      return exportRun(join(folder, "LandWatch-" + date + "-" + randomBytes(2).toString("hex")), state.dataset, state.run, state.fieldResults);
     },
     close() {
       const a = analysisWorker, p = previewWorker;

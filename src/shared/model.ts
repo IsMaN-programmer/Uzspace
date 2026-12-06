@@ -178,12 +178,37 @@ export type Run = {
 export type Step = "Reading local dataset" | "Comparing images" | "Grouping candidate sites" | "Checking reference points" | "Saving results";
 export type Job = { status: "running"; step: Step } | { status: "idle" } | { status: "error"; message: string };
 export type Preview = { status: "loading" | "ready" } | { status: "error"; message: string };
+// Field results imported back from the inspection pack (field_inspection.geojson filled in QField, QGIS, ...).
+// They document what an officer saw on the ground; they never change status (always requires_review).
+export const observations = ["construction_visible", "earthworks_only", "no_construction_visible", "no_access", "other"] as const;
+export type Observation = (typeof observations)[number];
+export const observationLabels: Record<Observation, string> = {
+  construction_visible: "Construction visible", earthworks_only: "Earthworks only",
+  no_construction_visible: "No construction visible", no_access: "No access", other: "Other",
+};
+export type FieldResult = {
+  pointId: string; siteId: string; visitedUtc: string; observed: Observation;
+  gnssService: string | null; osnmaAuthenticated: "yes" | "no" | "unknown"; accuracyM: number | null;
+  photoRefs: string | null; notes: string | null; distanceM: number; demo: boolean;
+};
+
+// The latest visit per site (site point or any of its hotspots).
+export function latestVisits(results: FieldResult[]) {
+  const map = new Map<string, FieldResult>();
+  for (const r of results) {
+    const old = map.get(r.siteId);
+    if (!old || old.visitedUtc < r.visitedUtc) map.set(r.siteId, r);
+  }
+  return map;
+}
+
 export type AppState = {
   dataset: DatasetInfo | null;
   datasetError: string | null;
   preview: Preview;
   job: Job;
   run: Run | null;
+  fieldResults: FieldResult[];
 };
 export type StateOverview = Omit<AppState, "run"> & { runId: string | null };
 

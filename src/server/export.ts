@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { approvalText, builtContext, type DatasetInfo, type Run } from "../shared/model.js";
+import { approvalText, builtContext, type DatasetInfo, type FieldResult, type Run } from "../shared/model.js";
 import { sources } from "./dataset.js";
 import { writeCandidates } from "./geopackage.js";
 import { writeFieldPack } from "./fieldpack.js";
@@ -13,7 +13,7 @@ function csv(rows: (string | number)[][]) {
   }).join(",")).join("\n") + "\n";
 }
 
-export async function exportRun(directory: string, dataset: DatasetInfo, run: Run): Promise<string> {
+export async function exportRun(directory: string, dataset: DatasetInfo, run: Run, fieldResults: FieldResult[] = []): Promise<string> {
   if (run.datasetKey !== dataset.key || run.validation.length !== 26) {
     throw new Error("The current dataset must have a completed analysis of all 26 validation points.");
   }
@@ -101,6 +101,12 @@ export async function exportRun(directory: string, dataset: DatasetInfo, run: Ru
       writeFile(join(stage, "review_queue.csv"), queueCsv, "utf8"),
       writeFile(join(stage, "review_hotspots.csv"), hotspotsCsv, "utf8"),
       ...(approvalsCsv ? [writeFile(join(stage, "approval_matching_SYNTHETIC.csv"), approvalsCsv, "utf8")] : []),
+      ...(fieldResults.length ? [writeFile(join(stage, "field_results.csv"), csv([
+        ["point_id", "site_id", "visited_utc", "observed", "gnss_service", "osnma_authenticated", "horizontal_accuracy_m",
+          "recorded_distance_to_site_m", "photo_refs", "inspection_notes", "data_label", "status"],
+        ...fieldResults.map(r => [r.pointId, r.siteId, r.visitedUtc, r.observed, r.gnssService ?? "", r.osnmaAuthenticated,
+          r.accuracyM ?? "", r.distanceM, r.photoRefs ?? "", r.notes ?? "", r.demo ? "DEMO" : "", "requires_review"]),
+      ]), "utf8")] : []),
     ]);
     writeCandidates(join(stage, "candidate_sites.gpkg"), join(dataset.path, sources.boundary), run.sites);
     // Field inspection pack for the top of the queue (GPX, GeoJSON form, printable checklist).

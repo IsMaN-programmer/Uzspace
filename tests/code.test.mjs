@@ -5,7 +5,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { areaOf, separateTouchingRings } from "../dist/server/geometry.js";
 import { findHotspots } from "../dist/server/hotspots.js";
-import { approvalLabels, approvalText } from "../dist/shared/model.js";
+import { approvalLabels, approvalText, latestVisits } from "../dist/shared/model.js";
+import { lonLat } from "../dist/server/geometry.js";
+import { mergeFieldResults, parseFieldResults } from "../dist/server/fieldresults.js";
 
 const FORBIDDEN = /illegal|unpermitted|un-permitted|unauthori[sz]ed/i;
 const stripComments = source => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
@@ -61,4 +63,28 @@ test("findHotspots: groups of at least 5 pixels, ranked, point inside the group"
   assert.equal(spots[0].areaM2, 600);
   const [x, y] = spots[0].projected, column = Math.floor(x / 10), row = Math.floor(-y / 10);
   assert.ok(big.includes(row * width + column), "hotspot point must be a member pixel");
+});
+
+test("field results: visits parsed and checked against the site, unvisited and unknown points counted", () => {
+  const ring = [[530000, 4570000], [530100, 4570000], [530100, 4570100], [530000, 4570100], [530000, 4570000]];
+  const run = { sites: [{ id: "CHG-001", polygons: [[ring]] }] };
+  const point = (x, y, props) => ({ type: "Feature", geometry: { type: "Point", coordinates: lonLat([x, y]) },
+    properties: { point_id: "CHG-001", site_id: "CHG-001", ...props } });
+  const input = { type: "FeatureCollection", features: [
+    point(530050, 4570050, { visited_utc: "2026-11-18T08:00:00Z", observed: "construction_visible", gnss_service: "Galileo HAS",
+      osnma_authenticated: "yes", horizontal_accuracy_m: "0.12", data_label: "DEMO", owner_name: "ignored" }),
+    point(530300, 4570050, { point_id: "CHG-001-H1", visited_utc: "2026-11-18T09:00:00Z", observed: "No access" }),
+    point(530050, 4570050, { point_id: "CHG-001-H2", visited_utc: null, observed: null }),
+    point(530050, 4570050, { site_id: "CHG-999", visited_utc: "2026-11-18T09:00:00Z", observed: "other" }),
+    point(530050, 4570050, { point_id: "X", visited_utc: "2026-11-18T09:00:00Z", observed: "approved" }),
+  ] };
+  const { results, notVisited, invalid, unknownSites } = parseFieldResults(input, run);
+  assert.equal(results.length, 2); assert.equal(notVisited, 1); assert.equal(invalid, 1); assert.deepEqual(unknownSites, ["CHG-999"]);
+  assert.equal(results[0].distanceM, 0); assert.equal(results[0].osnmaAuthenticated, "yes"); assert.equal(results[0].accuracyM, 0.12);
+  assert.equal(results[0].demo, true); assert.ok(!("owner_name" in results[0]));
+  assert.equal(results[1].observed, "no_access"); assert.equal(results[1].distanceM, 200);
+  const merged = mergeFieldResults(results, [{ ...results[0], visitedUtc: "2026-11-19T08:00:00.000Z", observed: "earthworks_only" }]);
+  assert.equal(merged.length, 2);
+  assert.equal(latestVisits(merged).get("CHG-001").observed, "earthworks_only");
+  assert.throws(() => parseFieldResults({ type: "Feature" }, run));
 });

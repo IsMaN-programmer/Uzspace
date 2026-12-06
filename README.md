@@ -67,11 +67,11 @@ Requirements: Node.js 22.13 or later (Windows, macOS or Linux).
 `node dist/server/cli.js development data/new-tashkent` prints the 8 development points with their site and seasonal metrics.
 
 ### Automated checks
-`npm test` (after `npm run build`) runs 17 checks without the data pack; GitHub Actions runs them, plus the geometry check, on every push (`.github/workflows/checks.yml`):
+`npm test` (after `npm run build`) runs 20 checks without the data pack (one only applies to an export with imported field results); GitHub Actions runs them, plus the geometry check, on every push (`.github/workflows/checks.yml`):
 - **Brief rules:** every alert is `requires_review`; no output, UI text or generated reason contains "illegal" or "unpermitted"; no column identifies people or owners; the approval check uses SYNTHETIC records only and never changes the status.
 - **Templates:** `review_queue.csv` starts with the template columns in order; `summary_metrics.csv` starts with the template rows in order.
 - **Consistency:** unique site IDs and ranks 1..N; MMU 1,000 m²; points inside the pilot area; total area = sum of site areas; the 5 diagnostic counts match `validation_results.csv` (26 points, categories consistent with labels, flagged means within 10 m of its site); the GeoJSON and GeoPackage hold the same sites; each GeoPackage polygon's area matches `area_m2`; hotspots only in sites of 10 ha or more; the field pack holds the top of the queue, one GPX waypoint per form point, all `requires_review`.
-- **Code:** polygon area and ring separation, hotspot grouping.
+- **Code:** polygon area and ring separation, hotspot grouping, field-result import (location check, unknown sites, ignored extra attributes).
 - **Geometry** (`python tests/check_geometry.py`, needs shapely and pyproj): every polygon is valid OGC geometry and every queue point is strictly inside its polygon.
 
 ## Desktop app
@@ -198,6 +198,15 @@ The data pack has no approval records, so this is a **workflow demonstration wit
 
 The brief recommends Galileo for inspection evidence in Uzbekistan: Galileo High Accuracy Service (under 20 cm, via E6-B or NTRIP) and Galileo OSNMA (authenticated position and time); EGNOS does not cover Uzbekistan. The form records which service the receiver used and whether OSNMA authenticated the fix; LandWatch does not verify OSNMA itself. Every point keeps `status = requires_review`, the sheets carry the same guardrail text as the app, and the form asks for physical observations only (no names, owners or people).
 
+### 9b. Field results back in the queue
+The loop closes in the app: after a visit, **Review Queue → Import field results** loads the filled `field_inspection.geojson` (from QField, QGIS or Mergin Maps).
+- Only the inspection fields are read (`visited_utc`, `observed`, `gnss_service`, `osnma_authenticated`, `horizontal_accuracy_m`, `photo_refs`, `inspection_notes`); any other attribute in the file is ignored. Points without a visit time and an observation count as "not visited yet"; unknown site IDs and invalid values are reported, not imported.
+- **Location check:** the recorded point (which the officer can move to the GNSS position) is measured against the site polygon. "Recorded inside the site" or "Recorded 89 m from the site: check the location" appears with the visit.
+- **Evidence quality:** the visit shows the GNSS service, accuracy and OSNMA state, and marks "✓ authenticated Galileo fix" when a Galileo fix was OSNMA-authenticated.
+- **In the queue:** a chip under the status (construction visible, earthworks only, no construction visible, no access), a "Field visits" filter (visited / not visited yet) and a "Field visit" box in the site panel. A newer visit of the same point replaces the older one; results are stored with the dataset and exported as `field_results.csv` with every app export.
+- **Status never changes:** every site stays `requires_review`; a visit documents the ground, it does not decide legality.
+- **Demo data:** `docs/field_results_DEMO.geojson` (made by `scripts/make_demo_field_results.py`) fills 8 of the top sites so the import can be shown. They are **DEMO records, not real visits**: each has `data_label = DEMO`, and the app tags them "DEMO record" and "· DEMO" in the queue.
+
 ### 10. Already built before period 1 (GHSL context)
 The brief suggests pre-2023 settlement baselines as **context** ("already built before Period 1"), never as 2023 to 2025 change evidence. LandWatch uses Copernicus **GHS-BUILT-S R2023A, epoch 2018, 10 m** (built-up m² per 10 m cell, derived by the JRC from a Sentinel-2 composite), resampled onto the pack grid as `layers/ghsl_built_s_2018.tif` by `scripts/fetch_ghsl_built.py`. The script reads only the pilot window of the global cloud-optimised GeoTIFF and refuses to write the layer unless it lines up with the pack's OSM buildings (77.6% of OSM building pixels fall on GHSL cells with at least 25 m² of built-up surface).
 
@@ -295,7 +304,7 @@ The false patches were mostly villages (radar varies over existing roofs and tre
 
   Detection counts are unchanged except for removed water sites. A "structure" detection gate, designed after reviewing the validation misses, was tested and **rejected** because it added about 1,800 noisy sites and 2 false positives. It survives only as a ranking attribute and changes no validation count.
 - **v2.1:** threshold sensitivity analysis (`scripts/sensitivity.py`, `docs/sensitivity.csv`). Sentinel-1 per-track VV/VH change (Copernicus Data Space, openEO) as ranking and confidence evidence; `sensors_used = S2+S1`; radar values in reasons, evidence notes and the app. Detection and the 26-point counts are unchanged. The first Sentinel-1 attempt, mixing tracks in one composite, was replaced by the per-track change. The pre-radar version is tagged `v2-before-s1`.
-- **v2.2 (this version):** review hotspots inside sites of 10 ha or more (`src/server/hotspots.ts`, `outputs/review_hotspots.csv`, `hotspot_count`, "Inspect first" in evidence notes, numbered markers and an "Inspect first" list in the app). App fixes: the before/after divider reaches both edges, sites on the image edge can be centred, the site tag stays inside the map, and a run saved by an older method version is not reopened. Optional approval-check demo with SYNTHETIC records (`src/server/approvals.ts`, `scripts/make_synthetic_approvals.py`, `outputs/approval_matching_SYNTHETIC.csv`, app layer, panel and queue filter). Review queue pagination (first/last, page box, rows per page). Radar-led detection of buildings on bare ground tested and rejected (see Validation). Automated checks (`npm test`, `tests/check_geometry.py`, GitHub Actions). Field inspection pack (`src/server/fieldpack.ts`, `outputs/field_pack/`). GHSL 2018 "already built" context (`scripts/fetch_ghsl_built.py`, `layers/ghsl_built_s_2018.tif`, `built_2018_share`, `built_context`, site panel row, queue filter). Detection, polygons, ranks and the 26-point counts are unchanged.
+- **v2.2 (this version):** review hotspots inside sites of 10 ha or more (`src/server/hotspots.ts`, `outputs/review_hotspots.csv`, `hotspot_count`, "Inspect first" in evidence notes, numbered markers and an "Inspect first" list in the app). App fixes: the before/after divider reaches both edges, sites on the image edge can be centred, the site tag stays inside the map, and a run saved by an older method version is not reopened. Optional approval-check demo with SYNTHETIC records (`src/server/approvals.ts`, `scripts/make_synthetic_approvals.py`, `outputs/approval_matching_SYNTHETIC.csv`, app layer, panel and queue filter). Review queue pagination (first/last, page box, rows per page). Radar-led detection of buildings on bare ground tested and rejected (see Validation). Automated checks (`npm test`, `tests/check_geometry.py`, GitHub Actions). Field inspection pack (`src/server/fieldpack.ts`, `outputs/field_pack/`). Field results import with location and GNSS evidence checks (`src/server/fieldresults.ts`, `docs/field_results_DEMO.geojson`). GHSL 2018 "already built" context (`scripts/fetch_ghsl_built.py`, `layers/ghsl_built_s_2018.tif`, `built_2018_share`, `built_context`, site panel row, queue filter). Detection, polygons, ranks and the 26-point counts are unchanged.
 
 ## AI disclosure
 - Claude (Anthropic, via claude.ai) was used to review the solution against the brief, to inspect imagery and outputs, to design and write the v2 code changes (ranking, seasonal layers, explanations, previews, geometry fixes), and to draft this README.
@@ -310,11 +319,11 @@ The false patches were mostly villages (radar varies over existing roofs and tre
 
 ## Repository layout
 ```
-src/server/   analysis.ts (detection, scoring), explain.ts (reasons, labels), hotspots.ts, approvals.ts (SYNTHETIC demo), fieldpack.ts, seasonal.ts, export.ts, preview.ts, geometry.ts
+src/server/   analysis.ts (detection, scoring), explain.ts (reasons, labels), hotspots.ts, approvals.ts (SYNTHETIC demo), fieldpack.ts, fieldresults.ts, seasonal.ts, export.ts, preview.ts, geometry.ts
 src/web/      React UI (map, queue, validation, export)
 src/electron/ desktop shell
-scripts/      fetch_seasonal_ndvi.py (seasonal layers), fetch_s1_backscatter.py (radar layer), sensitivity.py, make_synthetic_approvals.py, radar_bare_ground_experiment.py, fetch_ghsl_built.py, requirements.txt
-docs/         sensitivity.csv, radar_experiment.csv and its two contact sheets
+scripts/      fetch_seasonal_ndvi.py (seasonal layers), fetch_s1_backscatter.py (radar layer), sensitivity.py, make_synthetic_approvals.py, radar_bare_ground_experiment.py, fetch_ghsl_built.py, make_demo_field_results.py, requirements.txt
+docs/         sensitivity.csv, radar_experiment.csv and its two contact sheets, field_results_DEMO.geojson
 layers/       seasonal NDVI, Sentinel-1 change and GHSL 2018 built-up layers (derived), SYNTHETIC approval records (demo), all committed
 outputs/      submission files
 tests/        automated checks (npm test, check_geometry.py)

@@ -1,0 +1,1719 @@
+{
+ "type": "FeatureCollection",
+ "name": "field_results_DEMO",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4416366,
+     41.1900194
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-001",
+    "site_id": "CHG-001",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 1,
+    "area_m2": 8200,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 1, 0.82 ha, building footprint, high confidence",
+    "visited_utc": "2026-11-18T08:00:00Z",
+    "observed": "construction_visible",
+    "gnss_service": "Galileo HAS",
+    "osnma_authenticated": "yes",
+    "horizontal_accuracy_m": 0.12,
+    "photo_refs": "DEMO_CHG-001_1.jpg",
+    "inspection_notes": "DEMO record for the workflow demonstration, not a real visit.",
+    "data_label": "DEMO"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.476248,
+     41.2442856
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-002",
+    "site_id": "CHG-002",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 2,
+    "area_m2": 13500,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 2, 1.35 ha, building footprint, high confidence",
+    "visited_utc": "2026-11-18T09:17:00Z",
+    "observed": "construction_visible",
+    "gnss_service": "Galileo HAS",
+    "osnma_authenticated": "yes",
+    "horizontal_accuracy_m": 0.18,
+    "photo_refs": "DEMO_CHG-002_1.jpg",
+    "inspection_notes": "DEMO record for the workflow demonstration, not a real visit.",
+    "data_label": "DEMO"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.5257697,
+     41.31532
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-003",
+    "site_id": "CHG-003",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 3,
+    "area_m2": 6400,
+    "change_type": "paved_surface",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 3, 0.64 ha, paved surface, high confidence",
+    "visited_utc": "2026-11-18T10:34:00Z",
+    "observed": "earthworks_only",
+    "gnss_service": "Galileo OS",
+    "osnma_authenticated": "unknown",
+    "horizontal_accuracy_m": 3.5,
+    "photo_refs": "DEMO_CHG-003_1.jpg",
+    "inspection_notes": "DEMO record for the workflow demonstration, not a real visit.",
+    "data_label": "DEMO"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4429358,
+     41.1890202
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-004",
+    "site_id": "CHG-004",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 4,
+    "area_m2": 5600,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 4, 0.56 ha, building footprint, high confidence",
+    "visited_utc": "2026-11-19T11:51:00Z",
+    "observed": "construction_visible",
+    "gnss_service": "Galileo HAS",
+    "osnma_authenticated": "yes",
+    "horizontal_accuracy_m": 0.15,
+    "photo_refs": "DEMO_CHG-004_1.jpg",
+    "inspection_notes": "DEMO record for the workflow demonstration, not a real visit.",
+    "data_label": "DEMO"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.3716009,
+     41.2535919
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-005",
+    "site_id": "CHG-005",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 5,
+    "area_m2": 2800,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 5, 0.28 ha, building footprint, high confidence",
+    "visited_utc": "2026-11-19T12:08:00Z",
+    "observed": "no_access",
+    "gnss_service": "Galileo OS",
+    "osnma_authenticated": "no",
+    "horizontal_accuracy_m": 4.0,
+    "photo_refs": "DEMO_CHG-005_1.jpg",
+    "inspection_notes": "DEMO record for the workflow demonstration, not a real visit.",
+    "data_label": "DEMO"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.3682435,
+     41.3281248
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-006",
+    "site_id": "CHG-006",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 6,
+    "area_m2": 2600,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 6, 0.26 ha, building footprint, high confidence",
+    "visited_utc": "2026-11-19T13:25:00Z",
+    "observed": "construction_visible",
+    "gnss_service": "Galileo HAS",
+    "osnma_authenticated": "yes",
+    "horizontal_accuracy_m": 0.21,
+    "photo_refs": "DEMO_CHG-006_1.jpg",
+    "inspection_notes": "DEMO record for the workflow demonstration, not a real visit.",
+    "data_label": "DEMO"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.403488,
+     41.3382313
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-008",
+    "site_id": "CHG-008",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 8,
+    "area_m2": 7700,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 8, 0.77 ha, building footprint, high confidence",
+    "visited_utc": "2026-11-20T14:42:00Z",
+    "observed": "no_construction_visible",
+    "gnss_service": "Galileo HAS",
+    "osnma_authenticated": "yes",
+    "horizontal_accuracy_m": 0.14,
+    "photo_refs": "DEMO_CHG-008_1.jpg",
+    "inspection_notes": "DEMO record for the workflow demonstration, not a real visit.",
+    "data_label": "DEMO"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.36350716666666,
+     41.3106311
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-010",
+    "site_id": "CHG-010",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 10,
+    "area_m2": 2300,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 10, 0.23 ha, building footprint, high confidence",
+    "visited_utc": "2026-11-20T15:59:00Z",
+    "observed": "construction_visible",
+    "gnss_service": "Galileo OS",
+    "osnma_authenticated": "unknown",
+    "horizontal_accuracy_m": 2.8,
+    "photo_refs": "DEMO_CHG-010_1.jpg",
+    "inspection_notes": "DEMO record for the workflow demonstration, not a real visit.",
+    "data_label": "DEMO"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.3423292,
+     41.3559173
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-007",
+    "site_id": "CHG-007",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 7,
+    "area_m2": 2900,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 7, 0.29 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.5561195,
+     41.1773595
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-009",
+    "site_id": "CHG-009",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 9,
+    "area_m2": 7000,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 9, 0.70 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4097323,
+     41.3330315
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-011",
+    "site_id": "CHG-011",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 11,
+    "area_m2": 8000,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 11, 0.80 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4657109,
+     41.2868036
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-012",
+    "site_id": "CHG-012",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 12,
+    "area_m2": 2800,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 12, 0.28 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.5742226,
+     41.3115319
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-013",
+    "site_id": "CHG-013",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 13,
+    "area_m2": 2200,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 13, 0.22 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.3743325,
+     41.3461042
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-014",
+    "site_id": "CHG-014",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 14,
+    "area_m2": 147200,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 14, 14.72 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.3749122,
+     41.3465378
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-014-H1",
+    "site_id": "CHG-014",
+    "kind": "hotspot",
+    "hotspot": 1,
+    "priority_rank": 14,
+    "area_m2": 147200,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Hotspot 1 of CHG-014: 6.60 ha (42% bright non-soil surface, 86% not in a crop cycle by 2026, radar +4.8 dB)",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.3740647,
+     41.344649
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-014-H2",
+    "site_id": "CHG-014",
+    "kind": "hotspot",
+    "hotspot": 2,
+    "priority_rank": 14,
+    "area_m2": 147200,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Hotspot 2 of CHG-014: 0.34 ha (79% bright non-soil surface, 85% not in a crop cycle by 2026, radar +3.4 dB)",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.3724011,
+     41.3463658
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-014-H3",
+    "site_id": "CHG-014",
+    "kind": "hotspot",
+    "hotspot": 3,
+    "priority_rank": 14,
+    "area_m2": 147200,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Hotspot 3 of CHG-014: 0.15 ha (100% bright non-soil surface, 93% not in a crop cycle by 2026, radar +1.9 dB)",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.3755182,
+     41.3479771
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-014-H4",
+    "site_id": "CHG-014",
+    "kind": "hotspot",
+    "hotspot": 4,
+    "priority_rank": 14,
+    "area_m2": 147200,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Hotspot 4 of CHG-014: 0.05 ha (40% bright non-soil surface, 80% not in a crop cycle by 2026, radar +3.0 dB)",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.3739653,
+     41.3481623
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-014-H5",
+    "site_id": "CHG-014",
+    "kind": "hotspot",
+    "hotspot": 5,
+    "priority_rank": 14,
+    "area_m2": 147200,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Hotspot 5 of CHG-014: 0.05 ha (100% bright non-soil surface, 100% not in a crop cycle by 2026, radar +0.6 dB)",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4050149,
+     41.3361832
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-015",
+    "site_id": "CHG-015",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 15,
+    "area_m2": 5600,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 15, 0.56 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4126132,
+     41.3194984
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-016",
+    "site_id": "CHG-016",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 16,
+    "area_m2": 2400,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 16, 0.24 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.5161419,
+     41.3090596
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-017",
+    "site_id": "CHG-017",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 17,
+    "area_m2": 6000,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 17, 0.60 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.3707487,
+     41.2446136
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-018",
+    "site_id": "CHG-018",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 18,
+    "area_m2": 2400,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 18, 0.24 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.354336,
+     41.2551744
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-019",
+    "site_id": "CHG-019",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 19,
+    "area_m2": 9700,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 19, 0.97 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4193584,
+     41.3257704
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-020",
+    "site_id": "CHG-020",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 20,
+    "area_m2": 2000,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 20, 0.20 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4196641,
+     41.2977529
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-021",
+    "site_id": "CHG-021",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 21,
+    "area_m2": 33100,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 21, 3.31 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.5614177,
+     41.3019651
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-022",
+    "site_id": "CHG-022",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 22,
+    "area_m2": 12500,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 22, 1.25 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.5824274,
+     41.307212
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-023",
+    "site_id": "CHG-023",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 23,
+    "area_m2": 3900,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 23, 0.39 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4310189,
+     41.3079111
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-024",
+    "site_id": "CHG-024",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 24,
+    "area_m2": 5800,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 24, 0.58 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.3522378,
+     41.3078935
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-025",
+    "site_id": "CHG-025",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 25,
+    "area_m2": 2100,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 25, 0.21 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.3730821,
+     41.3507558
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-026",
+    "site_id": "CHG-026",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 26,
+    "area_m2": 12500,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 26, 1.25 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4342209,
+     41.310085
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-027",
+    "site_id": "CHG-027",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 27,
+    "area_m2": 3500,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 27, 0.35 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4439917,
+     41.3283371
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-028",
+    "site_id": "CHG-028",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 28,
+    "area_m2": 8200,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 28, 0.82 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.39562,
+     41.3378293
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-029",
+    "site_id": "CHG-029",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 29,
+    "area_m2": 2200,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 29, 0.22 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4422013,
+     41.3274429
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-030",
+    "site_id": "CHG-030",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 30,
+    "area_m2": 5100,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 30, 0.51 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4235617,
+     41.2975956
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-031",
+    "site_id": "CHG-031",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 31,
+    "area_m2": 6900,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 31, 0.69 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.5189771,
+     41.2861973
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-032",
+    "site_id": "CHG-032",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 32,
+    "area_m2": 2400,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 32, 0.24 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.504276,
+     41.2413639
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-033",
+    "site_id": "CHG-033",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 33,
+    "area_m2": 2700,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 33, 0.27 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.480468,
+     41.2848205
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-034",
+    "site_id": "CHG-034",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 34,
+    "area_m2": 3100,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 34, 0.31 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.5012964,
+     41.3491003
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-035",
+    "site_id": "CHG-035",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 35,
+    "area_m2": 37300,
+    "change_type": "paved_surface",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 35, 3.73 ha, paved surface, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.5069494,
+     41.2539379
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-036",
+    "site_id": "CHG-036",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 36,
+    "area_m2": 21800,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 36, 2.18 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4035989,
+     41.358698
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-037",
+    "site_id": "CHG-037",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 37,
+    "area_m2": 19800,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 37, 1.98 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.3464188,
+     41.3030929
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-038",
+    "site_id": "CHG-038",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 38,
+    "area_m2": 2000,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 38, 0.20 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4271065,
+     41.3219451
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-039",
+    "site_id": "CHG-039",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 39,
+    "area_m2": 19200,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 39, 1.92 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.39577,
+     41.3164248
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-040",
+    "site_id": "CHG-040",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 40,
+    "area_m2": 49400,
+    "change_type": "road",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 40, 4.94 ha, road, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.373478,
+     41.3019798
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-041",
+    "site_id": "CHG-041",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 41,
+    "area_m2": 4600,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 41, 0.46 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4116482,
+     41.2499469
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-042",
+    "site_id": "CHG-042",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 42,
+    "area_m2": 2400,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 42, 0.24 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.3758458,
+     41.2781166
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-043",
+    "site_id": "CHG-043",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 43,
+    "area_m2": 2000,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 43, 0.20 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.3702781,
+     41.3288683
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-044",
+    "site_id": "CHG-044",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 44,
+    "area_m2": 16200,
+    "change_type": "building_footprint",
+    "confidence": "medium",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 44, 1.62 ha, building footprint, medium confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4838293,
+     41.3497345
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-045",
+    "site_id": "CHG-045",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 45,
+    "area_m2": 2700,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 45, 0.27 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.3496784,
+     41.3074563
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-046",
+    "site_id": "CHG-046",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 46,
+    "area_m2": 2800,
+    "change_type": "paved_surface",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 46, 0.28 ha, paved surface, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4322493,
+     41.3226793
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-047",
+    "site_id": "CHG-047",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 47,
+    "area_m2": 4400,
+    "change_type": "paved_surface",
+    "confidence": "medium",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 47, 0.44 ha, paved surface, medium confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4136933,
+     41.293697
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-048",
+    "site_id": "CHG-048",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 48,
+    "area_m2": 2100,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 48, 0.21 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.3515762,
+     41.3158862
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-049",
+    "site_id": "CHG-049",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 49,
+    "area_m2": 2000,
+    "change_type": "paved_surface",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 49, 0.20 ha, paved surface, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     69.4032533,
+     41.1845053
+    ]
+   },
+   "properties": {
+    "point_id": "CHG-050",
+    "site_id": "CHG-050",
+    "kind": "site",
+    "hotspot": null,
+    "priority_rank": 50,
+    "area_m2": 24600,
+    "change_type": "building_footprint",
+    "confidence": "high",
+    "period_1": "2023-08-17",
+    "period_2": "2025-08-16",
+    "status": "requires_review",
+    "note": "Rank 50, 2.46 ha, building footprint, high confidence",
+    "visited_utc": null,
+    "observed": null,
+    "gnss_service": null,
+    "osnma_authenticated": null,
+    "horizontal_accuracy_m": null,
+    "photo_refs": null,
+    "inspection_notes": null
+   }
+  }
+ ]
+}

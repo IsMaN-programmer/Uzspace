@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { approvalText, builtContext, builtContextLabels, type Bounds, type Candidate, type DatasetInfo, type MultiPolygon, type Position } from "../shared/model.js";
+import { approvalText, builtContext, builtContextLabels, observationLabels, type FieldResult, type Bounds, type Candidate, type DatasetInfo, type MultiPolygon, type Position } from "../shared/model.js";
 
 const sheetWidth = 1448;
 const sheetHeight = 1086;
@@ -91,8 +91,27 @@ export function Thumbnails({ dataset, polygons = [], bounds, marker }: {
   </figure>)}</div>;
 }
 
-export function SiteDetails({ dataset, site, action, label, icon = "locate" }: {
-  dataset: DatasetInfo; site: Candidate; label: string; action: () => void; icon?: "locate" | "open";
+export function FieldVisit({ visit }: { visit: FieldResult }) {
+  const verified = visit.gnssService?.toLowerCase().includes("galileo") && visit.osnmaAuthenticated === "yes";
+  return <div className={"field-visit " + visit.observed}>
+    <h3>Field visit {visit.demo && <span className="demo-tag">DEMO record</span>}</h3>
+    <p><strong>{observationLabels[visit.observed]}</strong> · {visit.visitedUtc.slice(0, 16).replace("T", " ")} UTC · {visit.pointId}</p>
+    <p className="muted">
+      {visit.gnssService ?? "GNSS service not recorded"}{visit.accuracyM != null && " · ±" + visit.accuracyM + " m"}
+      {" · OSNMA " + (visit.osnmaAuthenticated === "yes" ? "authenticated" : visit.osnmaAuthenticated === "no" ? "not authenticated" : "not recorded")}
+      {verified && <span className="verified"> ✓ authenticated Galileo fix</span>}
+    </p>
+    <p className={visit.distanceM > 50 ? "warn" : "muted"}>
+      {visit.distanceM === 0 ? "Recorded inside the site." : "Recorded " + visit.distanceM + " m from the site" + (visit.distanceM > 50 ? ": check the location." : ".")}
+    </p>
+    {visit.photoRefs && <p className="muted">Photos: {visit.photoRefs}</p>}
+    {visit.notes && <p>{visit.notes}</p>}
+    <p className="muted">A visit documents the ground; the status stays requires review.</p>
+  </div>;
+}
+
+export function SiteDetails({ dataset, site, action, label, icon = "locate", visit }: {
+  dataset: DatasetInfo; site: Candidate; label: string; action: () => void; icon?: "locate" | "open"; visit?: FieldResult;
 }) {
   return <aside className="inspector">
     <div className="pane-title">Site details</div>
@@ -113,6 +132,7 @@ export function SiteDetails({ dataset, site, action, label, icon = "locate" }: {
           <span className="muted"> (GHSL)</span></dd></div>}
       </dl>
       <Thumbnails dataset={dataset} polygons={site.polygons} bounds={site.bounds} />
+      {visit && <FieldVisit visit={visit} />}
       {site.approval && <div className="approval-check">
         <h3>Approval check <span className="synthetic-tag">SYNTHETIC demo</span></h3>
         <p>{approvalText(site.approval)}</p>

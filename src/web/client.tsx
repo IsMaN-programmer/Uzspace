@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import axios from "axios";
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
 import { HashRouter, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { approvalLabels, builtContext, builtContextLabels, categories, type ApprovalMatch, type BuiltContext, type StateOverview, type Candidate, type Category, type DatasetInfo, type Run, type Validation } from "../shared/model.js";
+import { approvalLabels, latestVisits, observationLabels, type FieldResult, builtContext, builtContextLabels, categories, type ApprovalMatch, type BuiltContext, type StateOverview, type Candidate, type Category, type DatasetInfo, type Run, type Validation } from "../shared/model.js";
 import { lonLat } from "../server/geometry.js";
 import { LayerPanel, MapSurface, type Focus, type Layers } from "./Map.js";
 import { coordinates, date, Icon, number, SiteDetails, Thumbnails } from "./ui.js";
@@ -32,12 +32,43 @@ function Empty({ title, description, children }: { title: string; description?: 
 }
 
 // Search, sort, page size and page survive switching tabs (the queue view remounts on each visit).
-const queueMemory = { runId: "", search: "", order: "priority", pageSize: 20, page: 0, approval: "all", context: "all" };
+const queueMemory = { runId: "", search: "", order: "priority", pageSize: 20, page: 0, approval: "all", context: "all", field: "all" };
 
-function QueueView({ dataset, run, selected, select, locate }: {
+function FieldImport({ count }: { count: number }) {
+  const input = React.useRef<HTMLInputElement>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  async function upload(file: File) {
+    try {
+      const body = JSON.parse(await file.text());
+      const { data } = await client.post("/field-results", body, { timeout: 60_000 });
+      setMessage("Imported " + data.imported + " visit" + (data.imported === 1 ? "" : "s") +
+        (data.notVisited ? ", " + data.notVisited + " points not visited yet" : "") +
+        (data.invalid ? ", " + data.invalid + " skipped" : "") + (data.unknownSites.length ? ", " + data.unknownSites.length + " unknown sites" : "") + ".");
+    } catch (error) {
+      const text = axios.isAxiosError(error) ? error.response?.data?.error ?? error.message : "The file is not valid GeoJSON.";
+      setMessage(String(text));
+    }
+    refresh();
+  }
+  return <span className="field-import">
+    <input ref={input} type="file" accept=".geojson,.json,application/geo+json,application/json" hidden
+      onChange={e => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} />
+    <button className="button outline small" onClick={() => input.current?.click()}
+      title="Load a filled field_inspection.geojson (QField, QGIS, Mergin Maps) back into the queue">Import field results</button>
+    {count > 0 && <button className="text-button" onClick={() => {
+      if (window.confirm("Remove all imported field results?")) void client.delete("/field-results").then(() => { setMessage(null); refresh(); });
+    }}>Clear</button>}
+    {message && <span className="field-message" role="status">{message}</span>}
+  </span>;
+}
+
+function QueueView({ dataset, run, selected, select, locate, fieldResults }: {
   dataset: DatasetInfo; run: Run; selected: Candidate | null; select: (id: string) => void; locate: (site: Candidate) => void;
+  fieldResults: FieldResult[];
 }) {
-  if (queueMemory.runId !== run.id) Object.assign(queueMemory, { runId: run.id, search: "", order: "priority", page: 0, approval: "all", context: "all" });
+  const visits = useMemo(() => latestVisits(fieldResults), [fieldResults]);
+  if (queueMemory.runId !== run.id) Object.assign(queueMemory, { runId: run.id, search: "", order: "priority", page: 0, approval: "all", context: "all", field: "all" });
+  const [field, setField] = useState(queueMemory.field);
   const [approval, setApproval] = useState(queueMemory.approval);
   const [context, setContext] = useState(queueMemory.context);
   const [search, setSearch] = useState(queueMemory.search);
@@ -46,9 +77,10 @@ function QueueView({ dataset, run, selected, select, locate }: {
   const matching = useMemo(() => {
     const result = run.sites.filter(site => site.id.toLowerCase().includes(search.trim().toLowerCase()) &&
       (approval === "all" || (site.approval?.match ?? "none") === approval) &&
-      (context === "all" || (site.metrics?.builtShare2018 != null && builtContext(site.metrics.builtShare2018) === context)));
+      (context === "all" || (site.metrics?.builtShare2018 != null && builtContext(site.metrics.builtShare2018) === context)) &&
+      (field === "all" || (field === "visited") === visits.has(site.id)));
     return order === "area" ? result.sort((a, b) => b.areaM2 - a.areaM2) : result;
-  }, [run, search, order, approval, context]);
+  }, [run, search, order, approval, context, field, visits]);
   const pages = Math.max(1, Math.ceil(matching.length / pageSize));
   // Opening the queue for a selected site shows the page that contains it.
   const [page, setPageState] = useState(() => {
@@ -58,7 +90,7 @@ function QueueView({ dataset, run, selected, select, locate }: {
   const setPage = (next: number) => setPageState(Math.max(0, Math.min(pages - 1, next)));
   const [pageText, setPageText] = useState(String(page + 1));
   useEffect(() => { setPageText(String(page + 1)); }, [page]);
-  useEffect(() => { Object.assign(queueMemory, { search, order, pageSize, page, approval, context }); }, [search, order, pageSize, page, approval, context]);
+  useEffect(() => { Object.assign(queueMemory, { search, order, pageSize, page, approval, context, field }); }, [search, order, pageSize, page, approval, context, field]);
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [page, pageSize]);
   useEffect(() => { scroller.current?.querySelector(".active-row")?.scrollIntoView({ block: "center" }); }, []);
@@ -73,6 +105,10 @@ function QueueView({ dataset, run, selected, select, locate }: {
         <select aria-label="Sort sites" value={order} onChange={e => { setOrder(e.target.value); setPageState(0); }}>
           <option value="priority">Priority</option><option value="area">Largest area</option>
         </select>
+        <select aria-label="Field visits" value={field} onChange={e => { setField(e.target.value); setPageState(0); }}>
+          <option value="all">Field visits: all sites</option><option value="visited">Visited ({visits.size})</option><option value="not">Not visited yet</option>
+        </select>
+        <FieldImport count={fieldResults.length} />
         {run.builtFile && <select aria-label="Built-up context" title="Context from Copernicus GHSL 2018 built-up surface (not change evidence)"
           value={context} onChange={e => { setContext(e.target.value); setPageState(0); }}>
           <option value="all">Context: all sites</option>
@@ -89,7 +125,9 @@ function QueueView({ dataset, run, selected, select, locate }: {
         <tbody>{rows.map(site => <tr key={site.id} onClick={() => select(site.id)} className={selected?.id === site.id ? "active-row" : ""}>
           <td>{site.rank}</td><td><button className="text-button" onClick={() => select(site.id)}>{site.id}</button></td>
           <td className="nowrap">{number(site.areaM2)} m²</td><td className="nowrap">{site.changeType?.replaceAll("_", " ") ?? "—"}</td>
-          <td>{site.confidence ?? "—"}</td><td>{site.priorityReason}</td><td><span className="review">Requires review</span></td>
+          <td>{site.confidence ?? "—"}</td><td>{site.priorityReason}</td><td><span className="review">Requires review</span>
+            {visits.has(site.id) && <span className={"visit-chip " + visits.get(site.id)!.observed}>
+              {observationLabels[visits.get(site.id)!.observed]}{visits.get(site.id)!.demo ? " · DEMO" : ""}</span>}</td>
         </tr>)}</tbody>
       </table>{!rows.length && <Empty title="No sites match the search" />}</div>
       <div className="pagination">
@@ -109,7 +147,7 @@ function QueueView({ dataset, run, selected, select, locate }: {
         </div>
       </div>
     </section>
-    {selected && <SiteDetails dataset={dataset} site={selected} label="Locate on map" action={() => locate(selected)} />}
+    {selected && <SiteDetails dataset={dataset} site={selected} label="Locate on map" action={() => locate(selected)} visit={visits.get(selected.id)} />}
   </div>;
 }
 
@@ -166,6 +204,7 @@ const files = [
   ["approval_matching_SYNTHETIC.csv", "Optional demo: check against SYNTHETIC approval records (not real)"],
   ["candidate_sites.gpkg", "Candidate polygons in EPSG:32642"],
   ["field_pack/", "Field inspection pack for the top 50 sites: GPX waypoints, GeoJSON form, printable checklist"],
+  ["field_results.csv", "Imported field visits (only when field results were imported)"],
 ];
 
 function ExportView({ run }: { run: Run }) {
@@ -273,7 +312,8 @@ function App() {
               </li>)}</ol>
               <button className="button" disabled={cancel.isPending || step === "Saving results"} onClick={() => cancel.mutate()}>Cancel analysis</button>
             </div>
-          </aside> : selected ? <SiteDetails dataset={dataset} site={selected} label="Open in review queue" icon="open" action={() => nav("/queue")} /> :
+          </aside> : selected ? <SiteDetails dataset={dataset} site={selected} label="Open in review queue" icon="open" action={() => nav("/queue")}
+            visit={latestVisits(state?.fieldResults ?? []).get(selected.id)} /> :
             <aside className="inspector"><div className="pane-title">Site details</div>
               <div className="inspector-body">
                 {focus?.reference ? <Empty title={focus.reference.id} description={focus.reference.category} /> :
@@ -287,7 +327,7 @@ function App() {
         </div> : <Empty title={state?.datasetError ? "Dataset unavailable" : "Opening local dataset"} description={state?.datasetError ?? undefined}>
           <button className="button" disabled={chooseData.isPending} onClick={() => chooseData.mutate()}><Icon name="folder" />Select data folder</button>
         </Empty>} />
-        <Route path="/queue" element={dataset && run ? <QueueView key={run.id} dataset={dataset} run={run} selected={selected} select={setPicked} locate={launch} /> :
+        <Route path="/queue" element={dataset && run ? <QueueView key={run.id} dataset={dataset} run={run} selected={selected} select={setPicked} locate={launch} fieldResults={state?.fieldResults ?? []} /> :
           <Empty title="Review queue" description="Complete an analysis to see candidate sites." />} />
         <Route path="/validation" element={dataset && run ? <ValidationView key={run.id} dataset={dataset} run={run} locate={pointOnMap} /> :
           <Empty title="Validation" description="Complete an analysis to check all 26 reference points." />} />

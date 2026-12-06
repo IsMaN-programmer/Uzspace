@@ -7,6 +7,11 @@ export function lonLat(point: Position): Position {
   return [lon, lat];
 }
 
+export function projected(point: Position): Position {
+  const [x, y] = toWgs84.inverse(point);
+  return [x, y];
+}
+
 export function boundsOf(polygons: MultiPolygon): Bounds {
   let left = Infinity, bottom = Infinity, right = -Infinity, top = -Infinity;
   for (const polygon of polygons) for (const ring of polygon) for (const [x, y] of ring) {

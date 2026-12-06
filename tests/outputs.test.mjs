@@ -235,3 +235,12 @@ test("GHSL 2018 context is a share with a matching class, never part of the stat
     assert.equal(r.status, "requires_review");
   }
 });
+
+test("imported field results keep requires_review and point to known sites", { skip: !existsSync(join(OUT, "field_results.csv")) }, () => {
+  const { rows } = readCsv("field_results.csv");
+  for (const r of rows) {
+    assert.ok(sites.has(r.site_id), r.site_id);
+    assert.equal(r.status, "requires_review");
+    assert.ok(["construction_visible", "earthworks_only", "no_construction_visible", "no_access", "other"].includes(r.observed));
+  }
+});
