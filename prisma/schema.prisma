@@ -1,7 +1,8 @@
 generator client {
   provider      = "prisma-client-js"
   output        = "../generated/prisma"
-  binaryTargets = ["native"]
+  // native for development; windows so an installer built on Linux or macOS still has the Windows engine
+  binaryTargets = ["native", "windows"]
 }
 
 datasource db {

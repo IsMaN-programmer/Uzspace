@@ -76,11 +76,13 @@ Requirements: Node.js 22.13 or later (Windows, macOS or Linux).
 
 ## Desktop app
 
-**Windows installer:** download `LandWatch-Setup-1.0.2-x64.exe` from this repository's [Releases](../../releases) page. **From source:** `npm ci && npm run build && npm start`. On first launch the app builds full-resolution previews (about 10 seconds).
+**Windows installer:** download `LandWatch-Setup-1.1.0-x64.exe` from this repository's [Releases](../../releases) page. **From source:** `npm ci && npm run build && npm start`. On first launch the app builds full-resolution previews (about 10 seconds).
+
+**Build the installer** (data pack in `data/new-tashkent`; the installer bundles it, the previews and `layers/`): on Windows `npm run package:win`; on Linux or macOS `npm run package:win-on-linux`, which skips editing the .exe resources so no Wine is needed (the installer then shows the default Electron icon). Output: `release/LandWatch-Setup-1.1.0-x64.exe`.
 
 - **Map:** swipe between 2023 and 2025, with acquisition dates shown on the map. Toggle **True colour / SWIR**: the SWIR false colour (B12·B08·B04) shows bare soil as pink-red, roofs and concrete as white-cyan and vegetation as green. Previews are at the native 10 m grid, and pixels are drawn sharp when zoomed in.
 - **Run analysis**, then **Review Queue**: each site shows area, priority, location, change type, confidence, observation periods, sensors, before/after thumbnails (true colour and SWIR, site outlined), the priority reason, the evidence note and the `requires_review` status.
-- **Validation:** all 26 points, each with thumbnails. **Export** writes the same five files as the command-line run.
+- **Validation:** all 26 points, each with thumbnails. **Export** writes the same files as the command-line run (submission files, hotspots, SYNTHETIC approval check, field pack) plus `field_results.csv` when field results were imported.
 
 **60-second demo path:** Run analysis → Review Queue → open CHG-003 (a new stadium on 2023 bare land) → Locate on map → swipe → toggle SWIR → read its priority reason → Validation tab → one supported point and one missed point.
 

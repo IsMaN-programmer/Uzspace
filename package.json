@@ -1,7 +1,7 @@
 {
   "name": "landwatch",
   "productName": "LandWatch",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Offline construction change review for the New Tashkent pilot",
   "author": "LandWatch team",
   "private": true,
@@ -14,7 +14,8 @@
     "analyze": "node dist/server/cli.js",
     "test": "node --test \"tests/*.test.mjs\"",
     "outputs": "node -e \"require('fs').rmSync('outputs',{recursive:true,force:true})\" && node dist/server/cli.js analyze data/new-tashkent outputs",
-    "package:win": "npm run build && node dist/server/cli.js preview data/new-tashkent .pack-preview && electron-builder --win nsis --x64 --publish never"
+    "package:win": "npm run build && node dist/server/cli.js preview data/new-tashkent .pack-preview && electron-builder --win nsis --x64 --publish never",
+    "package:win-on-linux": "npm run build && node dist/server/cli.js preview data/new-tashkent .pack-preview && electron-builder --win nsis --x64 --publish never -c.win.signAndEditExecutable=false"
   },
   "dependencies": {
     "@prisma/client": "6.19.0",
