@@ -3,10 +3,14 @@ node_modules/
 .download-cache/
 generated/
 dist/
+.vercel/
 release/
 .pack-data/
 .pack-preview/
 .tmp/
+/data/
+uzspace_ch2_new_tashkent_pack.zip
+uzspace_ch2_new_tashkent_pack/
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal

@@ -1,7 +1,7 @@
 {
   "name": "landwatch",
   "productName": "LandWatch",
-  "version": "1.0.2",
+  "version": "1.0.4",
   "description": "Offline construction change review for the New Tashkent pilot",
   "author": "LandWatch team",
   "private": true,
@@ -11,30 +11,39 @@
     "generate": "prisma generate",
     "build": "npm run generate && tsc -p tsconfig.node.json && tsc -p tsconfig.web.json && vite build",
     "start": "electron .",
+    "dev:web": "vite --host 127.0.0.1",
+    "build:web": "tsc -p tsconfig.web.json && vite build",
     "analyze": "node dist/server/cli.js",
     "package:win": "npm run build && node dist/server/cli.js preview data/new-tashkent .pack-preview && electron-builder --win nsis --x64 --publish never"
   },
   "dependencies": {
+    "@mapbox/vector-tile": "^2.0.4",
     "@prisma/client": "6.19.0",
     "@tanstack/react-query": "^5.90.5",
     "axios": "^1.12.2",
     "express": "^5.1.0",
+    "fflate": "^0.8.2",
     "geotiff": "2.1.4-beta.0",
     "helmet": "^8.1.0",
+    "leaflet": "^1.9.4",
+    "pbf": "^4.0.1",
     "pngjs": "^7.0.0",
     "polygon-clipping": "^0.15.7",
     "proj4": "^2.15.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.9.5",
+    "sql.js": "^1.13.0",
     "zod": "^4.1.12"
   },
   "devDependencies": {
     "@types/express": "^5.0.3",
+    "@types/leaflet": "^1.9.21",
     "@types/node": "^24.10.0",
     "@types/pngjs": "^6.0.5",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@types/sql.js": "^1.4.9",
     "electron": "^42.0.0",
     "electron-builder": "^26.0.12",
     "prisma": "6.19.0",
@@ -44,15 +53,34 @@
   "build": {
     "appId": "uz.landwatch.desktop",
     "artifactName": "LandWatch-Setup-${version}-x64.${ext}",
-    "directories": { "output": "release", "buildResources": "build" },
-    "files": ["dist/**/*", "generated/prisma/**/*", "package.json"],
-    "asarUnpack": ["generated/prisma/*.node"],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "generated/prisma/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "generated/prisma/*.node"
+    ],
     "extraResources": [
-      { "from": "data/new-tashkent", "to": "dataset" },
-      { "from": ".pack-preview", "to": "preview" }
+      {
+        "from": "data/new-tashkent",
+        "to": "dataset"
+      },
+      {
+        "from": ".pack-preview",
+        "to": "preview"
+      }
     ],
     "npmRebuild": false,
-    "win": { "target": "nsis", "icon": "build/icon.ico", "signExecutable": false },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "signExecutable": false
+    },
     "nsis": {
       "oneClick": false,
       "perMachine": false,

@@ -53,15 +53,23 @@ else {
       if (new URL(url).origin !== backend.address) event.preventDefault();
     });
 
-    ipcMain.handle("landwatch:select-data", async event => {
+    ipcMain.handle("landwatch:open-data", async event => {
+      const folder=backend.getDatasetPath();
+      if(event.sender===contents && folder){const failed=await shell.openPath(folder);if(failed)throw new Error(failed);}
+    });
+    ipcMain.handle("landwatch:map-source", async (event, source) => {
+      const urls={eox:"https://s2maps.eu/",company:"https://eox.at/",copernicus:"https://dataspace.copernicus.eu/",catalog:"https://earth-search.aws.element84.com/v1",osm:"https://www.openstreetmap.org/copyright"};
+      if(event.sender===contents && typeof source==="string" && Object.hasOwn(urls,source))await shell.openExternal(urls[source as keyof typeof urls]);
+    });
+    ipcMain.handle("landwatch:select-data", async (event,lang) => {
       if (event.sender !== contents) return;
-      const folder = await dialog.showOpenDialog(mainWindow, { title: "Select the Sentinel-2 data folder", properties: ["openDirectory"] });
+      const folder = await dialog.showOpenDialog(mainWindow, { title: lang==="ru"?"Выберите папку данных Sentinel-2":lang==="uz"?"Sentinel-2 ma’lumotlar jildini tanlang":"Select the Sentinel-2 data folder", properties: ["openDirectory"] });
       if (folder.canceled || !folder.filePaths[0]) return;
       await backend.selectDataset(folder.filePaths[0]);
     });
-    ipcMain.handle("landwatch:export", async event => {
+    ipcMain.handle("landwatch:export", async (event,lang) => {
       if (event.sender !== contents) return null;
-      const folder = await dialog.showOpenDialog(mainWindow, { title: "Choose an output folder", properties: ["openDirectory", "createDirectory"] });
+      const folder = await dialog.showOpenDialog(mainWindow, { title: lang==="ru"?"Выберите папку экспорта":lang==="uz"?"Eksport jildini tanlang":"Choose an output folder", properties: ["openDirectory", "createDirectory"] });
       if (folder.canceled || !folder.filePaths[0]) return null;
       exported = await backend.exportInto(folder.filePaths[0]);
       return exported;

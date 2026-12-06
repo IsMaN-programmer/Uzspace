@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
-import { open, stat } from "node:fs/promises";
+import { access, open, readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fromFile } from "geotiff";
+import { z } from "zod";
+import { contextImages } from "../shared/model.js";
 import type { DatasetInfo, Grid, Reference } from "../shared/model.js";
 import { decodeGeometry, openReadOnly } from "./geopackage.js";
 import { areaOf } from "./geometry.js";
@@ -17,6 +19,36 @@ export const sources = {
   development: "04_validation/dev_examples.gpkg",
   validation: "04_validation/validation_points.gpkg",
 } as const;
+
+const coverageSchema = z.object({
+  datasetKey: z.string(),
+  view: z.object({
+    west: z.number().int(),
+    north: z.number().int(),
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+    pixel: z.number().int().positive(),
+  }),
+});
+
+async function inspectContext(dataset: DatasetInfo, bundled?: string): Promise<DatasetInfo["context"]> {
+  const { grid } = dataset;
+  for (const root of new Set([dataset.path, bundled])) {
+    if (!root) continue;
+    const path = join(root, "03_context", "landwatch");
+    const coverage = await readFile(join(path, "coverage.json"), "utf8").then(text => coverageSchema.parse(JSON.parse(text))).catch(() => null);
+    if (!coverage || coverage.datasetKey !== dataset.key) continue;
+    const { view } = coverage;
+    if (view.west > grid.west || view.north < grid.north ||
+        view.west + view.width * view.pixel < grid.west + grid.width * grid.pixel ||
+        view.north - view.height * view.pixel > grid.north - grid.height * grid.pixel) continue;
+    const ready = await Promise.all([...contextImages, "landcover.bin.gz", "vegetation-september-2025.bin.gz"]
+      .map(file => access(join(path, file)))).then(() => true, () => false);
+    if (!ready) continue;
+    const buildings = await access(join(path, "buildings-extra.sqlite")).then(() => true, () => false);
+    return { path, view, buildings };
+  }
+}
 
 export function readRaster(file: string, bands: 6, grid: Grid): Promise<Uint16Array>;
 export function readRaster(file: string, bands: 1, grid: Grid): Promise<Uint8Array>;
@@ -50,7 +82,7 @@ async function packDirectory(path: string) {
   throw new Error("Select the unpacked New Tashkent data pack containing 01_aoi and 02_sentinel2.");
 }
 
-export async function inspectDataset(folder: string): Promise<DatasetInfo> {
+export async function inspectDataset(folder: string, bundled?: string): Promise<DatasetInfo> {
   const path = await packDirectory(folder);
   const hash = createHash("sha256");
   for (const relative of Object.values(sources)) {
@@ -82,7 +114,7 @@ export async function inspectDataset(folder: string): Promise<DatasetInfo> {
         image.getWidth() * image.getHeight() > 10_000_000) {
       throw new Error("Expected the official 10 m New Tashkent grid in EPSG:32642.");
     }
-    return {
+    const dataset: DatasetInfo = {
       key: hash.digest("hex").slice(0, 24),
       name: "New Tashkent",
       region: String(row.region),
@@ -93,6 +125,8 @@ export async function inspectDataset(folder: string): Promise<DatasetInfo> {
       grid: { width: image.getWidth(), height: image.getHeight(), west, north, pixel: dx },
       path,
     };
+    dataset.context = await inspectContext(dataset, bundled);
+    return dataset;
   } finally {
     db.close();
     await tiff.close();

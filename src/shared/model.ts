@@ -31,6 +31,8 @@ export type DatasetInfo = {
   boundary: MultiPolygon;
   grid: Grid;
   path: string;
+  hasReferences?: boolean;
+  context?: { path: string; view: Grid; buildings: boolean };
 };
 
 export type Candidate = {
@@ -43,6 +45,8 @@ export type Candidate = {
   polygons: MultiPolygon;
   priorityReason: string;
   evidence: string;
+  measurements?: { vegetation: number; swir: number; brightness: number; crop: number | null; signal: "regrowth" | "harvest" | "crop" | "field" | "clearing" | "surface" };
+  fieldLike?: boolean;
   status: "requires_review";
 };
 
@@ -63,6 +67,7 @@ export type Run = {
   datasetKey: string;
   createdAt: string;
   sites: Candidate[];
+  seasonal?: Candidate[];
   validation: Validation[];
   areaM2: number;
   minimumAreaM2: number;
@@ -82,5 +87,8 @@ export type StateOverview = Omit<AppState, "run"> & { runId: string | null };
 
 export const minimumArea = 1_000;
 export const matchDistance = 10;
+export const buildingDetailSpan = 9_000;
+export const previewRevision = "native-rgb-3";
 export const previewNames = ["before.png", "after.png", "roads.png", "buildings.png"] as const;
-export type PreviewName = (typeof previewNames)[number];
+export const contextImages = ["context-before.png", "context-after.png"] as const;
+export type PreviewName = (typeof previewNames)[number] | (typeof contextImages)[number];

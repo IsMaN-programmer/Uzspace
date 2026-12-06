@@ -64,6 +64,8 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .layer { display: grid; grid-template-columns: 15px 18px minmax(0, 1fr) 21px; height: 36px; align-items: center; column-gap: 8px; cursor: pointer; line-height: 1.2; }
 .layer input { width: 15px; height: 15px; margin: 0; accent-color: var(--blue); }
 .layer .icon { --icon-size: 18px; color: #3f5571; }
+.field-filter { min-height: 29px; display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+.field-filter input { width: 13px; height: 13px; margin: 0; accent-color: var(--blue); }
 .swatch { width: 100%; height: 12px; border-radius: 2px; }
 .swatch.boundary { border: 2px dashed #1554d9; height: 6px; }
 .swatch.sites { border: 2px solid #eda526; background: #fff0d0; }
@@ -110,6 +112,7 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .zoom button { border: 0; padding: 0; width: 33px; height: 32px; background: #fff; display: grid; place-items: center; }
 .zoom button + button { box-shadow: inset 0 1px #d4e0ee; }
 .zoom button:hover:not(:disabled) { background: #e9f1ff; }
+.zoom button[aria-pressed="true"] { background: var(--blue-weak); color: var(--blue); }
 .zoom button:focus-visible { outline-offset: -2px; }
 .scale {
   position: absolute; z-index: 2; left: 12px; bottom: 14px; display: flex; gap: 8px; align-items: center; padding: 4px 7px;
@@ -190,6 +193,7 @@ tbody tr:hover:not(.file-table tr) { background: #f1f6ff; }
 .inline-error { margin-top: 10px; color: #9a2724; overflow-wrap: anywhere; }
 footer { min-height: 32px; display: flex; align-items: center; gap: 14px; border-top: 1px solid var(--line); padding-inline: 13px; background: #eef4fa; font-size: 12px; }
 footer span + span { padding-left: 12px; border-left: 1px solid #bccadd; }
+footer .map-attribution { margin-left: auto; border-left: 0; color: var(--muted); }
 .modal-backdrop { position: fixed; z-index: 10; inset: 0; background: #152b4770; display: grid; place-items: center; }
 .modal { max-width: min(540px, 95vw); border-radius: 7px; border: 1px solid #bac9de; padding: 16px; background: #fff; }
 .modal header { display: flex; align-items: center; justify-content: space-between; margin: 0 0 12px; }

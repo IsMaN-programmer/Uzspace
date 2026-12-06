@@ -2,8 +2,13 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PNG } from "pngjs";
 import type { DatasetInfo, Grid, Ring } from "../shared/model.js";
+import { previewRevision } from "../shared/model.js";
+import { visitBuildings } from "./buildings.js";
 import { readRaster, sources } from "./dataset.js";
 import { decodeGeometry, openReadOnly } from "./geopackage.js";
+
+import { displayReflectance } from "../shared/reflectance.js";
+export { displayReflectance } from "../shared/reflectance.js";
 
 const previewWidth = 1500;
 function previewImage(grid: Grid) {
@@ -11,14 +16,11 @@ function previewImage(grid: Grid) {
 }
 
 function renderRgb(values: Uint16Array, grid: Grid) {
-  const png = previewImage(grid);
-  const lut = Uint8Array.from({ length: 65536 }, (_, value) =>
-    Math.round(255 * Math.min(1, Math.max(0, (value - 180) / 3140)) ** 0.88));
-  for (let y = 0; y < png.height; y++) for (let x = 0; x < png.width; x++) {
-    const row = Math.floor((y + 0.5) * grid.height / png.height);
-    const col = Math.floor((x + 0.5) * grid.width / png.width);
-    const offset = (row * grid.width + col) * 6, dst = (y * png.width + x) * 4;
-    const present = values[offset] !== 65535;
+  const png = new PNG({ width: grid.width, height: grid.height });
+  const lut = Uint8Array.from({ length: 65536 }, (_, value) => displayReflectance(value));
+  for (let p = 0; p < grid.width * grid.height; p++) {
+    const offset = p * 6, dst = p * 4;
+    const present = values[offset] !== 65535 && values[offset + 1] !== 65535 && values[offset + 2] !== 65535;
     png.data[dst] = present ? lut[values[offset + 2]] : 238;
     png.data[dst + 1] = present ? lut[values[offset + 1]] : 241;
     png.data[dst + 2] = present ? lut[values[offset]] : 248;
@@ -45,21 +47,25 @@ function paintLines(png: PNG, grid: Grid, lines: Ring[], color: [number, number,
 
 function renderContext(dataset: DatasetInfo, kind: "roads" | "buildings") {
   const png = previewImage(dataset.grid);
-  const db = openReadOnly(join(dataset.path, sources[kind]));
-  try {
-    const query = kind === "roads"
-      ? "SELECT geom FROM osm_roads WHERE is_drivable = 1"
-      : "SELECT geom FROM osm_buildings";
-    for (const row of db.prepare(query).iterate()) {
-      if (!(row.geom instanceof Uint8Array)) continue;
-      const shape = decodeGeometry(row.geom);
-      if (shape.type === "lines") paintLines(png, dataset.grid, shape.lines, [235, 241, 249, 135]);
-      if (shape.type === "polygons") paintLines(png, dataset.grid, shape.polygons.flat(), [218, 202, 250, 120]);
+  if (kind === "buildings") {
+    visitBuildings(dataset, polygon => paintLines(png, dataset.grid, polygon, [218, 202, 250, 160]));
+  } else {
+    const db = openReadOnly(join(dataset.path, sources.roads));
+    try {
+      for (const { geom } of db.prepare("SELECT geom FROM osm_roads WHERE is_drivable = 1").iterate()) {
+        if (!(geom instanceof Uint8Array)) continue;
+        const shape = decodeGeometry(geom);
+        if (shape.type === "lines") paintLines(png, dataset.grid, shape.lines, [235, 241, 249, 135]);
+      }
+    } finally {
+      db.close();
     }
-    return PNG.sync.write(png);
-  } finally {
-    db.close();
   }
+  return PNG.sync.write(png);
+}
+
+export function previewKey(dataset: DatasetInfo) {
+  return `${dataset.key}:${previewRevision}:${dataset.context?.buildings ? "supplemented" : "osm"}`;
 }
 
 export async function buildPreview(dataset: DatasetInfo, target: string) {
@@ -69,5 +75,5 @@ export async function buildPreview(dataset: DatasetInfo, target: string) {
     await writeFile(join(target, source + ".png"), renderRgb(values, dataset.grid));
   }
   for (const kind of ["roads", "buildings"] as const) await writeFile(join(target, kind + ".png"), renderContext(dataset, kind));
-  await writeFile(join(target, "dataset-key.txt"), dataset.key, "utf8");
+  await writeFile(join(target, "dataset-key.txt"), previewKey(dataset), "utf8");
 }

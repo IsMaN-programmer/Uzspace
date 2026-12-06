@@ -7,14 +7,19 @@ import helmet from "helmet";
 import { z } from "zod";
 import type { AddressInfo } from "node:net";
 import type { AppState, DatasetInfo } from "../shared/model.js";
-import { previewNames } from "../shared/model.js";
+import { buildingDetailSpan, contextImages, previewNames, previewRevision } from "../shared/model.js";
 import type { Request, WorkerMessage } from "./worker.js";
 import { inspectDataset } from "./dataset.js";
 import { openHistory } from "./db.js";
 import { exportRun } from "./export.js";
+import { readBuildingFootprints } from "./buildings.js";
+import { previewKey } from "./preview.js";
+import { onlineApi } from "./online.js";
 
 type Paths = { userData: string; data?: string; preview?: string; client: string };
-const previewSchema = z.enum(previewNames);
+const previewSchema = z.enum([...previewNames, ...contextImages]);
+const coordinate = z.coerce.number().int().min(0).max(10_000_000);
+const viewSchema = z.object({ west: coordinate, south: coordinate, east: coordinate, north: coordinate });
 const describe = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 export async function createLocalApp(paths: Paths) {
@@ -42,9 +47,9 @@ export async function createLocalApp(paths: Paths) {
     return worker;
   }
 
-  async function matchesPreview(directory: string, key: string) {
+  async function matchesPreview(directory: string, dataset: NonNullable<AppState["dataset"]>) {
     try {
-      if ((await readFile(join(directory, "dataset-key.txt"), "utf8")).trim() !== key) return false;
+      if ((await readFile(join(directory, "dataset-key.txt"), "utf8")).trim() !== previewKey(dataset)) return false;
       await Promise.all(previewNames.map(name => access(join(directory, name))));
       return true;
     } catch { return false; }
@@ -54,10 +59,10 @@ export async function createLocalApp(paths: Paths) {
     if (state.job.status === "running" || choosingDataset) throw new Error("Wait for the current task to finish.");
     choosingDataset = true;
     try {
-      const data = await inspectDataset(folder);
-      const cached = join(paths.userData, "preview", data.key);
-      const prebuilt = paths.preview && await matchesPreview(paths.preview, data.key) ? paths.preview : undefined;
-      const ready = prebuilt || await matchesPreview(cached, data.key);
+      const data = await inspectDataset(folder, paths.data);
+      const cached = join(paths.userData, "preview", previewRevision, data.key);
+      const prebuilt = paths.preview && await matchesPreview(paths.preview, data) ? paths.preview : undefined;
+      const ready = prebuilt || await matchesPreview(cached, data);
       const previous = await history.latest(data.key);
       if (remember) await history.rememberDataset(data.path);
       const oldWorker = previewWorker;
@@ -114,6 +119,12 @@ export async function createLocalApp(paths: Paths) {
     const { run, ...overview } = state;
     res.json({ ...overview, runId: run?.id ?? null });
   });
+  api.get("/preferences", async (_req,res) => { res.json(await history.preferences()); });
+  api.put("/preferences", express.json({limit:"2kb"}), async (req,res) => {
+    const value=z.object({lang:z.enum(["en","ru","uz"]),theme:z.enum(["light","dark"])}).safeParse(req.body);
+    if(!value.success){res.sendStatus(400);return;}
+    await history.setPreferences(value.data);res.json(value.data);
+  });
   api.get("/runs/:id", (req, res) => {
     if (!z.uuid().safeParse(req.params.id).success || state.run?.id !== req.params.id) {
       res.status(404).json({ error: "Analysis result not found." });
@@ -127,7 +138,28 @@ export async function createLocalApp(paths: Paths) {
       res.status(404).end();
       return;
     }
-    res.sendFile(image.data, { root: previewDirectory });
+    const root = image.data.startsWith("context-") ? state.dataset.context?.path : previewDirectory;
+    if (!root) { res.status(404).end(); return; }
+    res.sendFile(image.data, { root });
+  });
+  api.get("/buildings/:key", (req, res) => {
+    const dataset = state.dataset;
+    if (!dataset || dataset.key !== req.params.key) {
+      res.status(404).json({ error: "Dataset unavailable." });
+      return;
+    }
+    const parsed = viewSchema.safeParse(req.query);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid map view bounds." });
+      return;
+    }
+    const { west, south, east, north } = parsed.data;
+    if (east <= west || north <= south || east - west > buildingDetailSpan || north - south > buildingDetailSpan) {
+      res.status(400).json({ error: "Zoom in to load detailed building footprints." });
+      return;
+    }
+    try { res.json(readBuildingFootprints(dataset, [west, south, east, north])); }
+    catch { res.status(500).json({ error: "Could not read detailed building footprints." }); }
   });
   api.post("/analysis", (_req, res) => {
     if (!state.dataset || state.preview.status !== "ready" || state.job.status === "running" || choosingDataset) {
@@ -166,6 +198,8 @@ export async function createLocalApp(paths: Paths) {
     if (worker) void worker.terminate();
     res.json({ ok: true });
   });
+  const online = onlineApi(() => state.dataset, paths.userData);
+  api.use("/online", online.router);
   web.use("/api", api);
   web.use(express.static(paths.client));
   const server = await new Promise<ReturnType<typeof web.listen>>((resolve, reject) => {
@@ -174,13 +208,14 @@ export async function createLocalApp(paths: Paths) {
   });
   address = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
   return {
-    address, token, selectDataset,
+    address, token, selectDataset, getDatasetPath: () => state.dataset?.path,
     async exportInto(folder: string) {
       if (!state.dataset || !state.run) throw new Error("Run the analysis before exporting results.");
       const date = new Date().toISOString().replaceAll(":", "-").slice(0, 19);
       return exportRun(join(folder, "LandWatch-" + date + "-" + randomBytes(2).toString("hex")), state.dataset, state.run);
     },
     close() {
+      online.close();
       const a = analysisWorker, p = previewWorker;
       analysisWorker = null; previewWorker = null;
       if (a) void a.terminate();

@@ -1,3 +1,6 @@
+import { t, siteText, locale } from "./i18n.js";
+import { platform } from "./platform.js";
+import type { PreviewName } from "../shared/model.js";
 import type { CSSProperties } from "react";
 import type { Bounds, Candidate, DatasetInfo, Position } from "../shared/model.js";
 
@@ -13,6 +16,13 @@ const spriteBounds = {
 const outline = {
   pin: <><path d="M18 9c0 4.5-6 11-6 11S6 13.5 6 9a6 6 0 1 1 12 0Z" /><circle cx="12" cy="9" r="2" /></>,
   calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4m10-4v4M3 10h18" /></>,
+  globe: <><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4.2" ry="9"/><path d="M3 12h18"/></>,
+  sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></>,
+  moon: <path d="M20.5 14.3A8.8 8.8 0 0 1 9.7 3.5a9 9 0 1 0 10.8 10.8Z"/>,
+  chat: <path d="M4 4h16v12H9l-5 4V4Zm4 5h8m-8 3h5"/>,
+  send: <path d="m3 4 18 8-18 8 3-8-3-8Zm3 8h15"/>,
+  queue: <path d="M8 6h12M8 12h12M8 18h12M4 6h.1M4 12h.1M4 18h.1"/>,
+  validate: <><path d="m12 2 8 3v6c0 5-4 8-8 11-4-3-8-6-8-11V5l8-3Z"/><path d="m8.5 11 2.5 2.5 4.5-5"/></>,
   down: <path d="m6 9 6 6 6-6" />,
   run: <path d="m7 3.5 13 8.5-13 8.5z" />,
   boundary: <rect x="3.5" y="3.5" width="17" height="17" rx="1" strokeDasharray="4 3" />,
@@ -47,12 +57,16 @@ export function Icon({ name }: { name: keyof typeof outline | keyof typeof sprit
   return <span className="icon sprite-icon" style={style} aria-hidden="true" />;
 }
 
-export const number = (value: number) => new Intl.NumberFormat("en", { maximumFractionDigits: 2 }).format(value);
-export const date = (value: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
-  .format(new Date(value));
+export const number = (value: number) => new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 }).format(value);
+const uzbekMonths = ["yanvar","fevral","mart","aprel","may","iyun","iyul","avgust","sentabr","oktabr","noyabr","dekabr"];
+export function date(value: string) {
+  const day = new Date(value);
+  if (locale() === "uz-Latn-UZ") return day.getUTCDate() + " " + uzbekMonths[day.getUTCMonth()] + " " + day.getUTCFullYear();
+  return new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(day);
+}
 
 export function previewUrl(dataset: DatasetInfo, name: string) {
-  return "/api/previews/" + dataset.key + "/" + name + ".png";
+  return platform.preview(dataset, (name + ".png") as PreviewName);
 }
 
 export function coordinates([lon, lat]: Position) {
@@ -68,10 +82,10 @@ export function Thumbnails({ dataset, bounds }: { dataset: DatasetInfo; bounds: 
   const x = (((left + right) / 2 - g.west - span / 2) / Math.max(1, gridW - span)) * 100;
   const y = ((g.north - (bottom + top) / 2 - h / 2) / Math.max(1, gridH - h)) * 100;
   return <div className="thumbs">{(["before", "after"] as const).map(side => <figure key={side}>
-    <div className="thumb-image" role="img" aria-label={side + " satellite image"}
+    <div className="thumb-image" role="img" aria-label={t(side + " satellite image")}
       style={{ backgroundImage: "url(" + previewUrl(dataset, side) + ")", backgroundSize: gridW / span * 100 + "% " + gridH / h * 100 + "%",
         backgroundPosition: Math.min(100, Math.max(0, x)) + "% " + Math.min(100, Math.max(0, y)) + "%" }} />
-    <figcaption>{side === "before" ? "Before" : "After"}</figcaption>
+    <figcaption>{t(side === "before" ? "Before" : "After")}</figcaption>
   </figure>)}</div>;
 }
 
@@ -79,19 +93,19 @@ export function SiteDetails({ dataset, site, action, label, icon = "locate" }: {
   dataset: DatasetInfo; site: Candidate; label: string; action: () => void; icon?: "locate" | "open";
 }) {
   return <aside className="inspector">
-    <div className="pane-title">Site details</div>
+    <div className="pane-title">{t("Site details")}</div>
     <div className="inspector-body">
-      <div className="site-title"><strong>{site.id}</strong><span className="review">Requires review</span></div>
+      <div className="site-title"><strong>{site.id}</strong><span className="review">{t("Requires review")}</span></div>
       <dl className="details">
-        <div><dt>Area</dt><dd>{number(site.areaM2)} m²</dd></div>
-        <div><dt>Priority</dt><dd>#{site.rank}</dd></div>
-        <div><dt>Location</dt><dd>{coordinates(site.location)}</dd></div>
+        <div><dt>{t("Area")}</dt><dd>{number(site.areaM2)} {t("m²")}</dd></div>
+        <div><dt>{t("Priority")}</dt><dd>#{site.rank}</dd></div>
+        <div><dt>{t("Location")}</dt><dd>{coordinates(site.location)}</dd></div>
       </dl>
       <Thumbnails dataset={dataset} bounds={site.bounds} />
-      <h3>Priority reason</h3>
-      <p className="evidence">{site.priorityReason}</p>
-      <h3>Evidence note</h3>
-      <p className="evidence">{site.evidence}</p>
+      <h3>{t("Priority reason")}</h3>
+      <p className="evidence">{siteText(site)}</p>
+      <h3>{t("Evidence note")}</h3>
+      <p className="evidence">{siteText(site,true)}</p>
       <button className="button outline" onClick={action}><Icon name={icon} />{label}</button>
     </div>
   </aside>;

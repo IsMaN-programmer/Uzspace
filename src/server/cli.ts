@@ -17,7 +17,7 @@ try {
     const run = await analyze(dataset, step => console.error(step), action === "development" ? "development" : "validation");
     if (action === "analyze") await exportRun(target, dataset, run);
     console.log(JSON.stringify({
-      sites: run.sites.length, areaM2: run.areaM2,
+      sites: run.sites.length, likelyFieldChanges: run.seasonal?.length ?? 0, areaM2: run.areaM2,
       diagnostic: run.validation.reduce<Record<string, number>>((totals, point) => {
         totals[point.category] = (totals[point.category] ?? 0) + 1;
         return totals;

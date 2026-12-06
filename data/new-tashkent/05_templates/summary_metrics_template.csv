@@ -1,9 +1,0 @@
-metric,value,unit,notes
-candidate_change_sites_count,,count,Minimum Mapping Unit >= 1000 m2 recommended
-candidate_change_total_area_m2,,m2,Computed in EPSG:32642
-candidate_change_total_area_ha,,ha,Total area divided by 10000
-diag_supported_detections,,count,Reference=construction_change / Queue=requires_review
-diag_false_positives,,count,Reference=unchanged / Queue=requires_review
-diag_missed_changes,,count,Reference=construction_change / Not flagged
-diag_correctly_unchanged,,count,Reference=unchanged / Not flagged
-diag_uncertain_cases,,count,Reference=uncertain or ambiguous
