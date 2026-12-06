@@ -148,7 +148,9 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .steps .reached { color: #174dbb; font-weight: 600; }
 .split-screen { min-height: 0; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 323px; gap: 5px; padding: 5px; }
 .list-pane { background: #fff; border: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
-.list-tools { display: flex; align-items: center; gap: 10px; padding-right: 10px; border-bottom: 1px solid var(--line); }
+.list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 0 10px 6px 0; border-bottom: 1px solid var(--line); }
+.list-tools select { max-width: 240px; }
+.list-tools .pane-title { white-space: nowrap; }
 .list-tools .pane-title { margin-right: auto; border: 0; }
 .search { display: flex; align-items: center; gap: 5px; border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; }
 .search input { border: 0; outline: none; min-width: 120px; width: 16vw; }

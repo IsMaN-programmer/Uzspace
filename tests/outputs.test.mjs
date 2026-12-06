@@ -225,3 +225,13 @@ test("field pack: top sites as GPX waypoints and a GeoJSON form, all requires_re
   }
   for (const id of siteIds) assert.ok(html.includes(`${id}</h2>`), `${id} missing from the checklist`);
 });
+
+test("GHSL 2018 context is a share with a matching class, never part of the status", { skip: !queue.header.includes("built_context") }, () => {
+  for (const r of queue.rows) {
+    if (r.built_context === "") { assert.equal(r.built_2018_share, ""); continue; }
+    const share = Number(r.built_2018_share);
+    assert.ok(share >= 0 && share <= 1, r.site_id);
+    assert.equal(r.built_context, share >= 0.5 ? "infill" : share >= 0.1 ? "edge" : "expansion", r.site_id);
+    assert.equal(r.status, "requires_review");
+  }
+});

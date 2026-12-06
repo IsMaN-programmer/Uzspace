@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { approvalText, type DatasetInfo, type Run } from "../shared/model.js";
+import { approvalText, builtContext, type DatasetInfo, type Run } from "../shared/model.js";
 import { sources } from "./dataset.js";
 import { writeCandidates } from "./geopackage.js";
 import { writeFieldPack } from "./fieldpack.js";
@@ -54,6 +54,8 @@ export async function exportRun(directory: string, dataset: DatasetInfo, run: Ru
         s1_vv_change_db: m.radarUsed && m.s1VvChange !== null ? +m.s1VvChange.toFixed(2) : "",
         radar_confirmed: m.radarUsed ? (m.radarConfirmed ? "yes" : "no") : "",
         hotspot_count: site.hotspots?.length ?? 0,
+        built_2018_share: m.builtUsed && m.builtShare2018 != null ? m.builtShare2018.toFixed(3) : "",
+        built_context: m.builtUsed && m.builtShare2018 != null ? builtContext(m.builtShare2018) : "",
         ndvi_2023: +m.ndvi2023.toFixed(3), ndvi_2025: +m.ndvi2025.toFixed(3), visible_change: +m.dVis.toFixed(4),
         bsi_2025: +m.bsi2025.toFixed(3), road_distance_m: Math.round(m.roadDistanceM), road_class: m.roadClass ?? "",
       };

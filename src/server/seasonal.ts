@@ -21,17 +21,28 @@ export function layersDirectory() {
 export const radarFile = "s1_change_2023_2025.tif";
 export type Radar = { vv: Int16Array; vh: Int16Array; tracks: Int16Array; path: string };
 
+// Optional "already built before period 1" context produced by scripts/fetch_ghsl_built.py: Copernicus GHSL
+// GHS-BUILT-S R2023A, epoch 2018, built-up m2 per 10 m cell (0-100), 255 = no data. Context only, never change evidence.
+export const builtFile = "ghsl_built_s_2018.tif";
+export type Built = { surface: Uint8Array; path: string };
+
+export async function readBuilt(grid: Grid): Promise<Built | null> {
+  const bands = await readGridLayer(grid, builtFile, 1, "scripts/fetch_ghsl_built.py", Uint8Array);
+  return bands && { surface: bands.data[0] as Uint8Array, path: bands.path };
+}
+
 export async function readRadar(grid: Grid): Promise<Radar | null> {
   const bands = await readGridLayer(grid, radarFile, 3, "scripts/fetch_s1_backscatter.py");
-  return bands && { vv: bands.data[0], vh: bands.data[1], tracks: bands.data[2], path: bands.path };
+  return bands && { vv: bands.data[0] as Int16Array, vh: bands.data[1] as Int16Array, tracks: bands.data[2] as Int16Array, path: bands.path };
 }
 
 export async function readSeasonal(grid: Grid, file = seasonalFile): Promise<Seasonal | null> {
   const bands = await readGridLayer(grid, file, 2, "scripts/fetch_seasonal_ndvi.py");
-  return bands && { maxNdvi: bands.data[0], observations: bands.data[1], path: bands.path };
+  return bands && { maxNdvi: bands.data[0] as Int16Array, observations: bands.data[1] as Int16Array, path: bands.path };
 }
 
-async function readGridLayer(grid: Grid, file: string, count: number, script: string): Promise<{ data: Int16Array[]; path: string } | null> {
+async function readGridLayer(grid: Grid, file: string, count: number, script: string,
+    kind: typeof Int16Array | typeof Uint8Array = Int16Array): Promise<{ data: (Int16Array | Uint8Array)[]; path: string } | null> {
   const path = join(layersDirectory(), file);
   try {
     if (!(await stat(path)).isFile()) return null;
@@ -48,8 +59,8 @@ async function readGridLayer(grid: Grid, file: string, count: number, script: st
         dy !== -grid.pixel || west !== grid.west || north !== grid.north || image.getSamplesPerPixel() !== count) {
       throw new Error("The layer " + path + " does not match the 10 m pilot grid. Regenerate it with " + script + ".");
     }
-    const data = await image.readRasters({ interleave: false }) as unknown as Int16Array[];
-    if (!data.every(band => band instanceof Int16Array)) throw new Error("Unexpected encoding in " + path + ".");
+    const data = await image.readRasters({ interleave: false }) as unknown as (Int16Array | Uint8Array)[];
+    if (!data.every(band => band instanceof kind)) throw new Error("Unexpected encoding in " + path + ".");
     return { data, path };
   } finally {
     await tiff.close();

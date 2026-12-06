@@ -69,6 +69,8 @@ export type SiteMetrics = {
   radarConfirmed: boolean;
   radarTerm: number;
   seasonalPenaltyApplied: number;
+  builtUsed?: boolean;
+  builtShare2018?: number | null;
 };
 
 export type ChangeType = "building_footprint" | "paved_surface" | "earthworks" | "road" | "other";
@@ -109,6 +111,18 @@ export function approvalText(check: ApprovalCheck) {
   }
 }
 
+// "Already built before period 1" context from Copernicus GHSL 2018 (share of site pixels with >= 25 m2 of
+// built-up surface per 10 m cell). Context only: never change evidence and never used in the score.
+export type BuiltContext = "expansion" | "edge" | "infill";
+export function builtContext(share: number): BuiltContext {
+  return share >= 0.5 ? "infill" : share >= 0.1 ? "edge" : "expansion";
+}
+export const builtContextLabels: Record<BuiltContext, string> = {
+  expansion: "Expansion: not built-up in 2018",
+  edge: "Edge of a 2018 built-up area",
+  infill: "Infill or redevelopment: built-up in 2018",
+};
+
 export type Candidate = {
   id: string;
   rank: number;
@@ -144,7 +158,7 @@ export type Validation = Reference & {
 };
 
 // Bump when the method changes, so the app does not reopen a run made by older code.
-export const METHOD_VERSION = "2.2.1";
+export const METHOD_VERSION = "2.3";
 
 export type Run = {
   id: string;
@@ -158,6 +172,7 @@ export type Run = {
   seasonal: { mode: "exclude" | "rank"; file: string; excludedPixels: number; followupFile: string | null } | null;
   radarFile?: string | null;
   approvals?: { file: string; records: ApprovalRecord[] } | null;
+  builtFile?: string | null;
 };
 
 export type Step = "Reading local dataset" | "Comparing images" | "Grouping candidate sites" | "Checking reference points" | "Saving results";

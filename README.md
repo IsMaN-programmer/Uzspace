@@ -13,6 +13,7 @@ LandWatch compares two same-season Sentinel-2 L2A scenes of the New Tashkent pil
 | Sites the seasonal test marks as an ongoing crop cycle (green in spring 2025 *and* spring 2026), ranked low | 4,261 sites, 7,122 ha (82% of the area) |
 | Sites with a Sentinel-1 structure signal (site median VV rise ≥ +2 dB) | 134 |
 | `confidence = high` | 266 sites, 279.9 ha |
+| Context from Copernicus GHSL 2018 (already built-up?) | expansion onto land not built-up in 2018: 4,840 sites, 96.8% of the area · edge: 545 · infill or redevelopment: 373. Top 100: 72 / 15 / 13 |
 | Review hotspots inside sites of 10 ha or more | 228 hotspots in 82 of the 162 large sites; the other 80 have no part where two construction signals agree |
 | Change types | paved_surface 2,119 · earthworks 1,791 · building_footprint 1,716 · road 60 · other 72 |
 | 26-point sample check | Supported 6 · False positive 0 · Missed 4 · Correctly unchanged 10 · Uncertain 6 |
@@ -27,7 +28,7 @@ All files are in `outputs/` and share the same `site_id`s.
 | File | Contents |
 |---|---|
 | `summary_metrics.csv` | Template rows: site count, total area in m² and ha, the 5 diagnostic counts; plus `review_hotspots_count` |
-| `review_queue.csv` | All 5,758 sites. Template columns in order (`site_id, lat, lon, area_m2, period_1, period_2, priority_rank, priority_reason, status, evidence_note`), then `change_type, confidence, sensors_used, priority_score` and the metrics behind the score, including `s1_vv_change_db`, `radar_confirmed` and `hotspot_count` |
+| `review_queue.csv` | All 5,758 sites. Template columns in order (`site_id, lat, lon, area_m2, period_1, period_2, priority_rank, priority_reason, status, evidence_note`), then `change_type, confidence, sensors_used, priority_score` and the metrics behind the score, including `s1_vv_change_db`, `radar_confirmed`, `hotspot_count`, `built_2018_share` and `built_context` |
 | `review_hotspots.csv` | Where to start inside large sites: up to 5 hotspots per site of 10 ha or more, with `site_id, site_rank, hotspot, lat, lon, area_m2, bright_non_soil_share, not_crop_cycle_share, s1_vv_change_db, signals`. Guidance only; the site polygons are unchanged |
 | `approval_matching_SYNTHETIC.csv` | **Optional demo with SYNTHETIC records, not real.** One row per site: `site_id, priority_rank, data_label (SYNTHETIC), synthetic_match, synthetic_overlap_share, synthetic_record_ids, note, status`. Never changes status, rank or any metric (see section 8) |
 | `review_queue.geojson` | Same queue with polygons, WGS 84 |
@@ -48,7 +49,7 @@ Requirements: Node.js 22.13 or later (Windows, macOS or Linux).
    npm run build
    npm run outputs      # replaces outputs/ on each run; takes a few seconds
    ```
-   The three derived layers in `layers/` (two seasonal NDVI layers of about 10 MB each, and the Sentinel-1 change layer of about 16 MB) are committed, so the run is fully reproducible offline. They are not part of the data pack.
+   The derived layers in `layers/` (two seasonal NDVI layers of about 10 MB each, the Sentinel-1 change layer of about 16 MB, the GHSL 2018 built-up layer of about 1 MB, and the SYNTHETIC approval records) are committed, so the run is fully reproducible offline. They are not part of the data pack.
 3. **Optional: rebuild the seasonal layers** from Copernicus Sentinel-2 L2A (internet needed, about 20 minutes each, no account):
    ```bash
    python3 -m pip install -r scripts/requirements.txt
@@ -60,6 +61,8 @@ Requirements: Node.js 22.13 or later (Windows, macOS or Linux).
    ```bash
    python3 scripts/fetch_s1_backscatter.py --pack data/new-tashkent
    ```
+
+5. **Optional: rebuild the GHSL 2018 built-up layer** (internet needed, about 1 minute, no account): `python3 scripts/fetch_ghsl_built.py --pack data/new-tashkent`
 
 `node dist/server/cli.js development data/new-tashkent` prints the 8 development points with their site and seasonal metrics.
 
@@ -195,6 +198,14 @@ The data pack has no approval records, so this is a **workflow demonstration wit
 
 The brief recommends Galileo for inspection evidence in Uzbekistan: Galileo High Accuracy Service (under 20 cm, via E6-B or NTRIP) and Galileo OSNMA (authenticated position and time); EGNOS does not cover Uzbekistan. The form records which service the receiver used and whether OSNMA authenticated the fix; LandWatch does not verify OSNMA itself. Every point keeps `status = requires_review`, the sheets carry the same guardrail text as the app, and the form asks for physical observations only (no names, owners or people).
 
+### 10. Already built before period 1 (GHSL context)
+The brief suggests pre-2023 settlement baselines as **context** ("already built before Period 1"), never as 2023 to 2025 change evidence. LandWatch uses Copernicus **GHS-BUILT-S R2023A, epoch 2018, 10 m** (built-up m² per 10 m cell, derived by the JRC from a Sentinel-2 composite), resampled onto the pack grid as `layers/ghsl_built_s_2018.tif` by `scripts/fetch_ghsl_built.py`. The script reads only the pilot window of the global cloud-optimised GeoTIFF and refuses to write the layer unless it lines up with the pack's OSM buildings (77.6% of OSM building pixels fall on GHSL cells with at least 25 m² of built-up surface).
+
+- `built_2018_share`: share of the site's pixels with at least 25 m² of GHSL 2018 built-up surface.
+- `built_context`: `expansion` (under 10%), `edge` (10 to 50%), `infill` (50% or more: infill or redevelopment inside an existing built-up area).
+- **Result:** expansion 4,840 sites (8,419 ha, 96.8% of the candidate area), edge 545 (198 ha), infill 373 (79 ha). In the top 100: 72 expansion, 15 edge, 13 infill. A visual check of 4 infill and 4 expansion sites from the top 500 matched the classes: the infill sites sit inside the 2018 built-up outline, the expansion sites on fields and open land.
+- **Use:** a sentence in each evidence note, a "Built in 2018" row in the site panel and a "Context" filter in the review queue, so an officer can work through expansion onto new land or through infill separately. It never changes detection, the score, the rank or the status. Change between 2018 and August 2023 is not in GHSL, so "not built-up in 2018" does not prove the land was empty in 2023.
+
 ## Parameters and how they were chosen
 
 No threshold, MMU or weight was set using the 26 validation points.
@@ -284,7 +295,7 @@ The false patches were mostly villages (radar varies over existing roofs and tre
 
   Detection counts are unchanged except for removed water sites. A "structure" detection gate, designed after reviewing the validation misses, was tested and **rejected** because it added about 1,800 noisy sites and 2 false positives. It survives only as a ranking attribute and changes no validation count.
 - **v2.1:** threshold sensitivity analysis (`scripts/sensitivity.py`, `docs/sensitivity.csv`). Sentinel-1 per-track VV/VH change (Copernicus Data Space, openEO) as ranking and confidence evidence; `sensors_used = S2+S1`; radar values in reasons, evidence notes and the app. Detection and the 26-point counts are unchanged. The first Sentinel-1 attempt, mixing tracks in one composite, was replaced by the per-track change. The pre-radar version is tagged `v2-before-s1`.
-- **v2.2 (this version):** review hotspots inside sites of 10 ha or more (`src/server/hotspots.ts`, `outputs/review_hotspots.csv`, `hotspot_count`, "Inspect first" in evidence notes, numbered markers and an "Inspect first" list in the app). App fixes: the before/after divider reaches both edges, sites on the image edge can be centred, the site tag stays inside the map, and a run saved by an older method version is not reopened. Optional approval-check demo with SYNTHETIC records (`src/server/approvals.ts`, `scripts/make_synthetic_approvals.py`, `outputs/approval_matching_SYNTHETIC.csv`, app layer, panel and queue filter). Review queue pagination (first/last, page box, rows per page). Radar-led detection of buildings on bare ground tested and rejected (see Validation). Automated checks (`npm test`, `tests/check_geometry.py`, GitHub Actions). Field inspection pack (`src/server/fieldpack.ts`, `outputs/field_pack/`). Detection, polygons, ranks and the 26-point counts are unchanged.
+- **v2.2 (this version):** review hotspots inside sites of 10 ha or more (`src/server/hotspots.ts`, `outputs/review_hotspots.csv`, `hotspot_count`, "Inspect first" in evidence notes, numbered markers and an "Inspect first" list in the app). App fixes: the before/after divider reaches both edges, sites on the image edge can be centred, the site tag stays inside the map, and a run saved by an older method version is not reopened. Optional approval-check demo with SYNTHETIC records (`src/server/approvals.ts`, `scripts/make_synthetic_approvals.py`, `outputs/approval_matching_SYNTHETIC.csv`, app layer, panel and queue filter). Review queue pagination (first/last, page box, rows per page). Radar-led detection of buildings on bare ground tested and rejected (see Validation). Automated checks (`npm test`, `tests/check_geometry.py`, GitHub Actions). Field inspection pack (`src/server/fieldpack.ts`, `outputs/field_pack/`). GHSL 2018 "already built" context (`scripts/fetch_ghsl_built.py`, `layers/ghsl_built_s_2018.tif`, `built_2018_share`, `built_context`, site panel row, queue filter). Detection, polygons, ranks and the 26-point counts are unchanged.
 
 ## AI disclosure
 - Claude (Anthropic, via claude.ai) was used to review the solution against the brief, to inspect imagery and outputs, to design and write the v2 code changes (ranking, seasonal layers, explanations, previews, geometry fixes), and to draft this README.
@@ -293,6 +304,7 @@ The false patches were mostly villages (radar varies over existing roofs and tre
 
 ## Data, licences, attribution
 - Contains modified Copernicus Sentinel data (2023, 2025, 2026). Sentinel-2 processed via Microsoft Planetary Computer; Sentinel-1 processed on the Copernicus Data Space Ecosystem (openEO). Free and open under the Copernicus Data Policy.
+- Built-up context: Pesaresi, M., Politis, P. (2023): GHS-BUILT-S R2023A - GHS built-up surface grid, derived from Sentinel-2 composite and Landsat, multitemporal (1975-2030). European Commission, Joint Research Centre (JRC). Used under the European Commission reuse policy.
 - Map context © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright).
 - The challenge data pack is described in its own `README.md` and is not redistributed here.
 
@@ -301,9 +313,9 @@ The false patches were mostly villages (radar varies over existing roofs and tre
 src/server/   analysis.ts (detection, scoring), explain.ts (reasons, labels), hotspots.ts, approvals.ts (SYNTHETIC demo), fieldpack.ts, seasonal.ts, export.ts, preview.ts, geometry.ts
 src/web/      React UI (map, queue, validation, export)
 src/electron/ desktop shell
-scripts/      fetch_seasonal_ndvi.py (seasonal layers), fetch_s1_backscatter.py (radar layer), sensitivity.py, make_synthetic_approvals.py, radar_bare_ground_experiment.py, requirements.txt
+scripts/      fetch_seasonal_ndvi.py (seasonal layers), fetch_s1_backscatter.py (radar layer), sensitivity.py, make_synthetic_approvals.py, radar_bare_ground_experiment.py, fetch_ghsl_built.py, requirements.txt
 docs/         sensitivity.csv, radar_experiment.csv and its two contact sheets
-layers/       seasonal NDVI and Sentinel-1 change layers (derived), SYNTHETIC approval records (demo), all committed
+layers/       seasonal NDVI, Sentinel-1 change and GHSL 2018 built-up layers (derived), SYNTHETIC approval records (demo), all committed
 outputs/      submission files
 tests/        automated checks (npm test, check_geometry.py)
 .github/      CI workflow

@@ -1,4 +1,4 @@
-import type { Candidate, ChangeType, Confidence, SiteMetrics } from "../shared/model.js";
+import { builtContext, type Candidate, type ChangeType, type Confidence, type SiteMetrics } from "../shared/model.js";
 import { HOTSPOT_SITE_M2 } from "./hotspots.js";
 
 // Turns each site's measured metrics into the review-queue text fields and labels.
@@ -107,7 +107,7 @@ export function explain(site: Candidate, total: number, period1: string, period2
       (m.s1VhChange !== null ? " (VH " + f2(m.s1VhChange) + " dB)" : "") : "") + ". " +
     observed[type] + (m.radarConfirmed ? " Radar backscatter rose, which supports new vertical structures." :
       m.radarUsed && m.s1VvChange !== null && m.s1VvChange <= -2 ? " Radar backscatter fell, as after smoothing (paving, grading) or vegetation loss." : "") +
-    hotspotText(site) + " Caveat: " + caveats.slice(0, 2).join("; ") + ".";
+    builtText(m) + hotspotText(site) + " Caveat: " + caveats.slice(0, 2).join("; ") + ".";
 
   return { priorityReason, evidence, changeType: type, confidence: conf, sensorsUsed: m.radarUsed ? "S2+S1" as const : "S2" as const };
 }
@@ -120,4 +120,15 @@ function hotspotText(site: Candidate) {
   return " Inspect first: " + spots.length + " hotspot" + (spots.length > 1 ? "s" : "") + " (review_hotspots.csv); #1 is " +
     (top.areaM2 / 10000).toFixed(2) + " ha at " + top.location[1].toFixed(5) + ", " + top.location[0].toFixed(5) +
     (top.signals ? " (" + top.signals + ")" : "") + ".";
+}
+
+// Context only (Copernicus GHSL 2018): where the change happened relative to what was already built.
+function builtText(m: SiteMetrics) {
+  if (!m.builtUsed || m.builtShare2018 == null) return "";
+  const pct = Math.round(m.builtShare2018 * 100) + "%";
+  return " Context (GHSL 2018 built-up): " + pct + " of the site was already built-up in 2018, " + {
+    expansion: "so this is expansion onto land that was not built-up.",
+    edge: "so it is on the edge of an existing built-up area.",
+    infill: "so this is infill or redevelopment inside an existing built-up area.",
+  }[builtContext(m.builtShare2018)];
 }

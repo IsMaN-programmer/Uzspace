@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import axios from "axios";
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
 import { HashRouter, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { approvalLabels, categories, type ApprovalMatch, type StateOverview, type Candidate, type Category, type DatasetInfo, type Run, type Validation } from "../shared/model.js";
+import { approvalLabels, builtContext, builtContextLabels, categories, type ApprovalMatch, type BuiltContext, type StateOverview, type Candidate, type Category, type DatasetInfo, type Run, type Validation } from "../shared/model.js";
 import { lonLat } from "../server/geometry.js";
 import { LayerPanel, MapSurface, type Focus, type Layers } from "./Map.js";
 import { coordinates, date, Icon, number, SiteDetails, Thumbnails } from "./ui.js";
@@ -32,21 +32,23 @@ function Empty({ title, description, children }: { title: string; description?: 
 }
 
 // Search, sort, page size and page survive switching tabs (the queue view remounts on each visit).
-const queueMemory = { runId: "", search: "", order: "priority", pageSize: 20, page: 0, approval: "all" };
+const queueMemory = { runId: "", search: "", order: "priority", pageSize: 20, page: 0, approval: "all", context: "all" };
 
 function QueueView({ dataset, run, selected, select, locate }: {
   dataset: DatasetInfo; run: Run; selected: Candidate | null; select: (id: string) => void; locate: (site: Candidate) => void;
 }) {
-  if (queueMemory.runId !== run.id) Object.assign(queueMemory, { runId: run.id, search: "", order: "priority", page: 0, approval: "all" });
+  if (queueMemory.runId !== run.id) Object.assign(queueMemory, { runId: run.id, search: "", order: "priority", page: 0, approval: "all", context: "all" });
   const [approval, setApproval] = useState(queueMemory.approval);
+  const [context, setContext] = useState(queueMemory.context);
   const [search, setSearch] = useState(queueMemory.search);
   const [order, setOrder] = useState(queueMemory.order);
   const [pageSize, setPageSize] = useState(queueMemory.pageSize);
   const matching = useMemo(() => {
     const result = run.sites.filter(site => site.id.toLowerCase().includes(search.trim().toLowerCase()) &&
-      (approval === "all" || (site.approval?.match ?? "none") === approval));
+      (approval === "all" || (site.approval?.match ?? "none") === approval) &&
+      (context === "all" || (site.metrics?.builtShare2018 != null && builtContext(site.metrics.builtShare2018) === context)));
     return order === "area" ? result.sort((a, b) => b.areaM2 - a.areaM2) : result;
-  }, [run, search, order, approval]);
+  }, [run, search, order, approval, context]);
   const pages = Math.max(1, Math.ceil(matching.length / pageSize));
   // Opening the queue for a selected site shows the page that contains it.
   const [page, setPageState] = useState(() => {
@@ -56,7 +58,7 @@ function QueueView({ dataset, run, selected, select, locate }: {
   const setPage = (next: number) => setPageState(Math.max(0, Math.min(pages - 1, next)));
   const [pageText, setPageText] = useState(String(page + 1));
   useEffect(() => { setPageText(String(page + 1)); }, [page]);
-  useEffect(() => { Object.assign(queueMemory, { search, order, pageSize, page, approval }); }, [search, order, pageSize, page, approval]);
+  useEffect(() => { Object.assign(queueMemory, { search, order, pageSize, page, approval, context }); }, [search, order, pageSize, page, approval, context]);
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [page, pageSize]);
   useEffect(() => { scroller.current?.querySelector(".active-row")?.scrollIntoView({ block: "center" }); }, []);
@@ -71,6 +73,11 @@ function QueueView({ dataset, run, selected, select, locate }: {
         <select aria-label="Sort sites" value={order} onChange={e => { setOrder(e.target.value); setPageState(0); }}>
           <option value="priority">Priority</option><option value="area">Largest area</option>
         </select>
+        {run.builtFile && <select aria-label="Built-up context" title="Context from Copernicus GHSL 2018 built-up surface (not change evidence)"
+          value={context} onChange={e => { setContext(e.target.value); setPageState(0); }}>
+          <option value="all">Context: all sites</option>
+          {(Object.keys(builtContextLabels) as BuiltContext[]).map(key => <option key={key} value={key}>{builtContextLabels[key]}</option>)}
+        </select>}
         {run.approvals && <select aria-label="SYNTHETIC approval check" title="Optional demo with SYNTHETIC approval records (not real). Never changes requires_review."
           value={approval} onChange={e => { setApproval(e.target.value); setPageState(0); }}>
           <option value="all">SYNTHETIC approvals: all sites</option>

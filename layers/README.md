@@ -1,6 +1,6 @@
 # Derived layers
 
-Seasonal NDVI and Sentinel-1 change layers, plus SYNTHETIC approval records for the optional demo (last section).
+Seasonal NDVI, Sentinel-1 change and GHSL 2018 built-up layers, plus SYNTHETIC approval records for the optional demo (last section).
 
 ## Seasonal NDVI layers
 
@@ -34,6 +34,14 @@ Contains modified Copernicus Sentinel data (2025, 2026).
 ## Sentinel-1 change layer
 
 `s1_change_2023_2025.tif` (int16, same grid): band 1 = VV change 2025 - 2023 in dB × 100, band 2 = VH change, band 3 = number of tracks. Built by `scripts/fetch_s1_backscatter.py` on the Copernicus Data Space Ecosystem (openEO): Sentinel-1 GRD IW, calibrated sigma0, temporal median 15 July to 15 September of each year, change computed per relative orbit (ascending 71 and 173, descending 78 and 151) and averaged. Used for ranking and confidence only: a site median rise of at least +2 dB confirms new structures. Contains modified Copernicus Sentinel data (2023, 2025).
+
+## GHSL 2018 built-up layer
+
+`ghsl_built_s_2018.tif` (uint8, same grid): Copernicus GHS-BUILT-S R2023A, epoch 2018, built-up surface in m² per 10 m cell (0 to 100), 255 = no data. Made by `scripts/fetch_ghsl_built.py`, which reads only the pilot window of the global 10 m file on the AWS Open Data bucket `jrc-ghsl` (World Mollweide) and resamples it (average) onto the pack grid; it falls back to the JRC tile R5_C24 if range reads fail. Before writing, it checks the result against the pack's OSM buildings (77.6% of OSM building pixels have at least 25 m² of built-up surface). Used as "already built before period 1" context only. Citation: Pesaresi, M., Politis, P. (2023), GHS-BUILT-S R2023A, European Commission, Joint Research Centre.
+
+```bash
+python3 scripts/fetch_ghsl_built.py --pack data/new-tashkent
+```
 
 ## SYNTHETIC approval records (optional extension, demo data only)
 

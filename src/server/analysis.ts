@@ -7,10 +7,11 @@ import { METHOD_VERSION } from "../shared/model.js";
 import { areaOf, boundsOf, contains, distanceToBounds, distanceToLines, lonLat, perimeterOf, separateTouchingRings, withinDistance } from "./geometry.js";
 import { readRaster, readReferences, sources } from "./dataset.js";
 import { decodeGeometry, openReadOnly } from "./geopackage.js";
-import { followupFile, readRadar, readSeasonal, seasonalNoData, type Radar, type Seasonal } from "./seasonal.js";
+import { followupFile, readBuilt, readRadar, readSeasonal, seasonalNoData, type Built, type Radar, type Seasonal } from "./seasonal.js";
 import { explain } from "./explain.js";
 import { findHotspots, HOTSPOT_SITE_M2 } from "./hotspots.js";
 import { checkApprovals, readApprovals } from "./approvals.js";
+const BUILT_M2 = 25;   // GHSL 2018: a 10 m cell counts as built-up with at least 25 m2 of built-up surface
 
 // Re-greening test (optional layer layers/s2_maxndvi_2025_aprjul.tif, max NDVI over clear S2 scenes
 // 2025-04-01..07-31, i.e. the same season but before the 2025-08-16 comparison scene).
@@ -207,7 +208,8 @@ function signed(number: number) {
 }
 
 function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, dataset: DatasetInfo, roads: Road[],
-    seasonal: Seasonal | null, followup: Seasonal | null, radar: Radar | null, mode: SeasonalMode, progress: (step: Step) => void) {
+    seasonal: Seasonal | null, followup: Seasonal | null, radar: Radar | null, mode: SeasonalMode, progress: (step: Step) => void,
+    built: Built | null = null) {
   const grid = dataset.grid;
   const { mask, structureFired, seasonalExcluded } = signals(a, b, qa, qb, dataset, seasonal, mode === "exclude");
   progress("Grouping candidate sites");
@@ -221,6 +223,7 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
     let seasonalSeen = 0, seasonalGreen = 0, seasonalSum = 0, seasonalObs = 0;
     let followSeen = 0, followGreen = 0, followSum = 0, cycleCount = 0, clearedCount = 0;
     const vvValues: number[] = [], vhValues: number[] = [];
+    let builtSeen = 0, builtCount = 0;
     const enqueue = (p: number) => {
       if (mask[p]) { mask[p] = 0; queue[tail++] = p; }
     };
@@ -229,6 +232,7 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
       const p = queue[next], c = p % grid.width, r = (p - c) / grid.width, i = p * 6;
       sumC += c + 0.5;
       sumR += r + 0.5;
+      if (built && built.surface[p] !== 255) { builtSeen++; if (built.surface[p] >= BUILT_M2) builtCount++; }
       if (radar && radar.tracks[p] > 0 && radar.vv[p] !== seasonalNoData) {
         vvValues.push(radar.vv[p] / 100);
         if (radar.vh[p] !== seasonalNoData) vhValues.push(radar.vh[p] / 100);
@@ -330,6 +334,8 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
     // evidence replaces the two-date agriPenalty heuristic.
     // Radar: site medians of the VV/VH change; used when it covers at least half the site.
     const radarUsed = Boolean(radar) && vvValues.length >= 0.5 * tail;
+    const builtUsed = Boolean(built) && builtSeen >= 0.5 * tail;
+    const builtShare2018 = builtUsed ? builtCount / builtSeen : null;
     const s1VvChange = radarUsed ? median(vvValues) : null;
     const s1VhChange = radarUsed && vhValues.length ? median(vhValues) : null;
     const radarConfirmed = s1VvChange !== null && tail >= RADAR_MIN_PX && s1VvChange >= RADAR_RISE_DB;
@@ -354,7 +360,7 @@ function detect(a: Uint16Array, b: Uint16Array, qa: Uint8Array, qb: Uint8Array, 
         seasonalObsMean: seasonalSeen ? seasonalObs / seasonalSeen : 0, ndbiChange: swir,
         followupUsed, cropCycleShare, clearedShare, followupGreenShare, followupMaxNdvi,
         perimeterM, widthM: areaM2 / lengthM, lengthM,
-        radarUsed, s1VvChange, s1VhChange, radarConfirmed, radarTerm, seasonalPenaltyApplied: penalty },
+        radarUsed, s1VvChange, s1VhChange, radarConfirmed, radarTerm, seasonalPenaltyApplied: penalty, builtUsed, builtShare2018 },
       changeType: "other", confidence: "medium", sensorsUsed: radarUsed ? "S2+S1" : "S2",
       hotspots: areaM2 >= HOTSPOT_SITE_M2
         ? findHotspots(cells, grid.width, structureFired, seasonalUsed ? seasonal : null, followupUsed ? followup : null,
@@ -405,7 +411,8 @@ export async function analyze(dataset: DatasetInfo, progress: (step: Step) => vo
   const seasonal = mode === "off" ? null : await readSeasonal(grid);
   const followup = seasonal ? await readSeasonal(grid, followupFile) : null;
   const radar = await readRadar(grid);
-  const { sites, seasonalExcluded } = detect(a, b, qa, qb, dataset, roads, seasonal, followup, radar, mode, progress);
+  const built = await readBuilt(grid);
+  const { sites, seasonalExcluded } = detect(a, b, qa, qb, dataset, roads, seasonal, followup, radar, mode, progress, built);
   // Optional extension: SYNTHETIC approval records (demo only; never changes status, rank or score).
   const approvals = readApprovals();
   if (approvals) checkApprovals(sites, approvals.records, dataset.beforeDate, dataset.afterDate);
@@ -419,6 +426,7 @@ export async function analyze(dataset: DatasetInfo, progress: (step: Step) => vo
       followupFile: followup?.path ?? null } : null,
     radarFile: radar?.path ?? null,
     approvals: approvals ? { file: approvals.path, records: approvals.records } : null,
+    builtFile: built?.path ?? null,
     areaM2: Math.round(sites.reduce((sum, site) => sum + site.areaM2, 0) * 100) / 100,
   };
 }

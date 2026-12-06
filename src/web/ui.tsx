@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { approvalText, type Bounds, type Candidate, type DatasetInfo, type MultiPolygon, type Position } from "../shared/model.js";
+import { approvalText, builtContext, builtContextLabels, type Bounds, type Candidate, type DatasetInfo, type MultiPolygon, type Position } from "../shared/model.js";
 
 const sheetWidth = 1448;
 const sheetHeight = 1086;
@@ -108,6 +108,9 @@ export function SiteDetails({ dataset, site, action, label, icon = "locate" }: {
         <div><dt>Sensors</dt><dd>{site.sensorsUsed ?? "S2"}</dd></div>
         {site.metrics?.s1VvChange != null && <div><dt>Radar ΔVV</dt><dd>{(site.metrics.s1VvChange >= 0 ? "+" : "") +
           site.metrics.s1VvChange.toFixed(1)} dB{site.metrics.radarConfirmed ? " · structure signal" : ""}</dd></div>}
+        {site.metrics?.builtUsed && site.metrics.builtShare2018 != null && <div><dt>Built in 2018</dt><dd>
+          {Math.round(site.metrics.builtShare2018 * 100)}% · {builtContextLabels[builtContext(site.metrics.builtShare2018)].split(":")[0]}
+          <span className="muted"> (GHSL)</span></dd></div>}
       </dl>
       <Thumbnails dataset={dataset} polygons={site.polygons} bounds={site.bounds} />
       {site.approval && <div className="approval-check">
